@@ -142,12 +142,15 @@ function sourceOf(m: string): string {
   }
   throw new Error(`no module ${m}`);
 }
-/** The modules `m` imports by value (not types, not `import()`), as paths under src/. */
+/**
+ * The modules `m` imports by value (not types, not `import()`), as paths under src/ — a
+ * stylesheet and a file of data (world/packList.ts reads one) are none.
+ */
 function staticImports(m: string): string[] {
   const found = [...sourceOf(m).matchAll(/^import\s+(?!type\b)(?:[^'";]*?\sfrom\s+)?'(\.[^']+)'/gm)];
   return found
     .map(([, spec = '']) => new URL(spec, new URL(m, SRC)).pathname.slice(SRC.pathname.length))
-    .filter((path) => !path.endsWith('.css'))
+    .filter((path) => !/\.(?:css|json)$/.test(path))
     .map((path) => path.replace(/\.js$/, ''));
 }
 /** Every module loaded with `entry` by static imports, followed only where `follow` says. */

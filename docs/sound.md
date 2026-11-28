@@ -2249,7 +2249,7 @@ its terms.
 Measured on this machine (2026-11-28): an import end to end, with afconvert, of eight places from
 seven files — songs synthesised for it at 72, 118 and 164 bpm for the stems, a wav, an m4a and a
 flac, the score's own `end-lost.mp3` as an mp3, the decoding of an ogg tried beside them — 5.7 MB
-in 5.3 s, a second run writing no byte in 0.6 s. Across the built loops' seams, mixed as the game
+in 4.8 s, a second run writing no byte in 0.1 s. Across the built loops' seams, mixed as the game
 mixes them, the song that ends at its full level stays within 1.2 dB of its body in every half
 second; the one that fades out over 9 s is crossed from 6 dB under its body, as `bodyEndOf` puts
 it. Chromium's own gain automation, rendered offline, takes the curve, its turn mid-way and a
