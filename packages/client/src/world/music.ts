@@ -431,6 +431,8 @@ interface Track extends Turns {
   fade: Fade;
   curved: boolean;
   held: number | null;
+  /** its coming in waits for no bar: the change that brings it involves an unaligned piece */
+  free: boolean;
   file: string | null;
   /** when its file was last asked for, epoch ms */
   tried: number;
@@ -509,7 +511,7 @@ function trackOn(ctx: AudioContext, drain: AudioNode, stem: Stem, chosen: Chosen
   const level = outlet(ctx, drain, 1);
   const bus = outlet(ctx, level, 0);
   const none = { file: null, tried: -Infinity, decks: [], passes: [], next: null, first: null };
-  const fade = { fade: still(0), curved: false, held: null };
+  const fade = { fade: still(0), curved: false, held: null, free: false };
   return { stem, chosen, bus, level, gone: false, ...fade, ...none };
 }
 
@@ -646,7 +648,8 @@ function crossesLoose(m: Music, stem: Stem): boolean {
 
 /**
  * `track`'s level moved on to `to` over `span`: in a straight line, or — `power`, or while a fade
- * of it heard so is still on its way — on the quarter sine (audio.ts `powerFadeTo`).
+ * of it heard so is still on its way — on the quarter sine (audio.ts `powerFadeTo`), taken up at
+ * the level it stands at where a straight fade of it is still on its way.
  */
 function fadeTrack(
   track: Track,
@@ -655,9 +658,12 @@ function fadeTrack(
   to: number,
   power: boolean,
 ): void {
-  const curved = power || (track.curved && track.fade.end > now);
-  const move = curved ? powerFadeTo : fadeTo;
-  track.fade = move(track.bus.gain, track.fade, now, span, to);
+  const onItsWay = track.fade.end > now;
+  const curved = power || (track.curved && onItsWay);
+  const { gain } = track.bus;
+  track.fade = curved
+    ? powerFadeTo(gain, track.fade, now, span, to, onItsWay && !track.curved)
+    : fadeTo(gain, track.fade, now, span, to);
   track.curved = curved;
 }
 
@@ -703,6 +709,7 @@ function takeOver(m: Music, stem: Stem, at: number | null): void {
   if (at === null) {
     const { start, end, to } = before.fade;
     coming.first = before.first;
+    coming.free = before.free;
     fadeTrack(coming, now, [start, end], to, before.curved && end > now);
     if (to > 0) fadeTrack(before, now, [now, now + 0.05], 0, false);
     return;
@@ -711,6 +718,7 @@ function takeOver(m: Music, stem: Stem, at: number | null): void {
   const loose = unaligned(coming) || unaligned(before);
   const span = [at, at + (loose ? UNALIGNED_FADE_S : CROSSFADE_S)] as const;
   coming.first = at;
+  coming.free = loose;
   fadeTrack(coming, now, span, 1, loose);
   fadeTrack(before, now, span, 0, loose);
   m.grid = { origin: at, bpm: entry === null ? null : barsOf(entry) };
@@ -732,8 +740,9 @@ function gridOf(m: Music, now: number, stem: Stem): Grid | null {
 /**
  * The stems move to what `layers` plays: the stem coming in from its start on the next bar — the
  * first at the music's start — crossing with the one going over CROSSFADE_S. Where a stem that
- * moves is of an unaligned pack there is no bar to wait for: the change comes at once, over
- * UNALIGNED_FADE_S and equal in power, and the stem coming in goes on where it stopped (`passOn`).
+ * moves is of an unaligned pack there is no bar to wait for, for either of them: the change comes
+ * at once, over UNALIGNED_FADE_S and equal in power — a song coming in goes on where it stopped, a
+ * stem on bars coming in starts from its beginning with the change (`passOn`, `free`).
  */
 function retarget(m: Music, layers: Layers, siren: boolean): void {
   const now = m.engine.ctx.currentTime;
@@ -749,7 +758,9 @@ function retarget(m: Music, layers: Layers, siren: boolean): void {
   const span = [start, start + (loose ? UNALIGNED_FADE_S : CROSSFADE_S)] as const;
   for (const track of moving) {
     fadeTrack(track, now, span, levelOf(track), loose);
-    if (levelOf(track) === 1 && track.next === null) track.first = start;
+    if (levelOf(track) !== 1 || track.next !== null) continue;
+    track.first = start;
+    track.free = loose;
   }
   m.layers = layers;
   m.siren = siren;
@@ -809,9 +820,7 @@ function tendTrack(m: Music, track: Track): void {
 function passOn(m: Music, track: Track, entry: MusicPiece, grid: Grid, now: number): void {
   if (track.next === null) {
     if (!claim({ loop: 1 })) return;
-    const soonest = now + PREPARE_S;
-    const bar = entry.unaligned === true ? soonest : nextBar(soonest, grid);
-    track.next = Math.max(track.first ?? 0, bar);
+    track.next = firstAt(track, entry, grid, now);
   }
   if (track.next - now >= READY_S) return;
   const bpm = grid.bpm ?? SCORE_BPM;
@@ -820,6 +829,16 @@ function passOn(m: Music, track: Track, entry: MusicPiece, grid: Grid, now: numb
     return;
   }
   layPass(m.engine.ctx, track, entry, bpm, takeHeld(track));
+}
+
+/**
+ * When `track`'s first pass starts: on the next bar, no sooner than its change brought it in — or
+ * as soon as its timer can make it where it waits for none: a song, or a stem a song crosses.
+ */
+function firstAt(track: Track, entry: MusicPiece, grid: Grid, now: number): number {
+  const soonest = now + PREPARE_S;
+  const free = entry.unaligned === true || track.free;
+  return Math.max(track.first ?? 0, free ? soonest : nextBar(soonest, grid));
 }
 
 /** Where `track`'s pass to lay starts in its piece's sound, s: where it stopped, taken once. */
@@ -863,6 +882,7 @@ function silence(m: Music, track: Track, at: number): void {
   track.passes = [];
   track.next = null;
   track.first = null;
+  track.free = false;
   release({ loop: 1 });
 }
 

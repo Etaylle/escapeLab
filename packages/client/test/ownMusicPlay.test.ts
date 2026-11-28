@@ -156,6 +156,19 @@ describe('a fade heard on the quarter sine', () => {
     expect(rise[mid]).toBeGreaterThan(0.69);
   });
 
+  it('takes a straight fade up mid-way at the level it stands at, not at its sine', () => {
+    const param = new FakeParam(0);
+    const line: Fade = { from: 0, to: 1, start: 5, end: 7 };
+    const out = powerFadeTo(param as unknown as AudioParam, line, 6, [6.3, 9.3], 0, true);
+    const curve = param.events.at(-1)?.[1] as Float32Array;
+    // The line stands at 0.5 at 6 s: there the curve starts, and it follows the line on to 6.3.
+    expect(curve[0]).toBeCloseTo(0.5, 6);
+    expect(Math.sin((Math.PI / 2) * out.from)).toBeCloseTo(0.65, 6);
+    expect(curve.at(-1)).toBeCloseTo(0, 6);
+    const steps = [...curve].slice(1).map((level, i) => Math.abs(level - (curve[i] ?? 0)));
+    expect(Math.max(...steps)).toBeLessThan(0.08);
+  });
+
   it('turns round mid-way from where it is heard, with no jump', () => {
     const param = new FakeParam(0);
     const rising: Fade = powerFadeTo(param as unknown as AudioParam, still(0), 5, [5, 8], 1);
@@ -282,6 +295,85 @@ describe('the stems of an unaligned pack', () => {
     // Nothing straight was laid on it after: its level never jumps to the line's 0.5.
     const kinds = bus.gain.events.map((event) => event[0]);
     expect(kinds.slice(kinds.lastIndexOf('curve'))).toEqual(['curve']);
+  });
+
+  it('make a change with one song in it unaligned as a whole: the stem on bars at once', async () => {
+    // The Feinwahl's tense a song, calm and critical the score's.
+    const { music, packs, ctx } = await started('nachtschicht');
+    packs.setMusicChoice({ pack: 'nachtschicht', pieces: { tense: 'songs' } });
+    music.setTension(tension());
+    await vi.advanceTimersByTimeAsync(0);
+    music.setTension(tension());
+    goOn(music, 40, TENSE);
+    vi.advanceTimersByTime(PREPARE_S * 1000);
+    ctx.currentTime = 40 + PREPARE_S + UNALIGNED_FADE_S + 0.01;
+    music.setTension(tension(TENSE));
+    vi.advanceTimersByTime(200);
+    // Back to the score's calm at 60: its next bar from 10.3 would be 60.97.
+    vi.setSystemTime(Date.now() + 14_000);
+    ctx.currentTime = 60;
+    music.setTension(tension());
+    music.setTension(tension());
+    const [calm] = decksOf('calm.mp3');
+    const into = lastCurve(busOf(ctx, calm));
+    expect([into.at, into.seconds]).toEqual([60, expect.closeTo(PREPARE_S + 3, 9)]);
+    expect(into.values.at(-1)).toBe(1);
+    vi.advanceTimersByTime(PREPARE_S * 1000 - 10);
+    expect(calm?.plays).toBe(0);
+    vi.advanceTimersByTime(10);
+    // At once, and from its start: a stem on bars is not taken up where it stopped.
+    expect([calm?.plays, calm?.currentTime]).toEqual([1, 0]);
+  });
+
+  it('keep the score’s own changes on the bar and straight beside a song', async () => {
+    const { music, packs, ctx } = await started('nachtschicht');
+    packs.setMusicChoice({ pack: 'nachtschicht', pieces: { tense: 'songs' } });
+    music.setTension(tension());
+    await vi.advanceTimersByTimeAsync(0);
+    music.setTension(tension());
+    // Calm to critical, both the score's: on the bar after 30.3, 31.63, in straight lines.
+    goOn(music, 30, CRITICAL);
+    const [critical] = decksOf('critical.mp3');
+    const kinds = busOf(ctx, critical).gain.events.map((event) => event[0]);
+    expect(kinds).not.toContain('curve');
+    const ramp = busOf(ctx, critical).gain.ramps().at(-1);
+    expect(ramp).toEqual([1, expect.closeTo(10.3 + 8 * barOf(90) + CROSSFADE_S, 6)]);
+  });
+
+  it('take a stem up mid-way of a straight fade without a jump as a song crosses it', async () => {
+    // The Feinwahl's critical a song: calm to tense is the score's, straight, on the bar at 31.63.
+    const { music, packs, ctx } = await started('nachtschicht');
+    packs.setMusicChoice({ pack: 'nachtschicht', pieces: { critical: 'songs' } });
+    music.setTension(tension());
+    await vi.advanceTimersByTimeAsync(0);
+    music.setTension(tension());
+    goOn(music, 30, TENSE);
+    const bar = 10.3 + 8 * barOf(90);
+    const [tense] = decksOf('tense.mp3');
+    expect(busOf(ctx, tense).gain.ramps().at(-1)).toEqual([1, expect.closeTo(bar + 2, 6)]);
+    // Halfway up the line the critical song comes at once: tense goes out from 0.5, not 0.707.
+    ctx.currentTime = bar + 1;
+    music.setTension(tension(CRITICAL));
+    const out = lastCurve(busOf(ctx, tense));
+    expect([out.at, out.values[0]]).toEqual([bar + 1, expect.closeTo(0.5, 6)]);
+    expect(out.values.at(-1)).toBeCloseTo(0, 6);
+  });
+
+  it('keep the curve where a stem changes hands in place before its first pass', async () => {
+    const { music, packs } = await fresh();
+    packs.setMusicChoice({ pack: 'songs', pieces: {} });
+    music.setTension(tension());
+    // The calm song comes in on its curve; before its file is here the choice names another.
+    packs.setMusicChoice({ pack: 'songs', pieces: { calm: 'two' } });
+    music.setTension(tension());
+    expect(music.musicProbe().pieces.calm).toBe('two/calm');
+    await vi.advanceTimersByTimeAsync(0);
+    music.setTension(tension());
+    const [calm] = decksOf('calm.mp3');
+    const kinds = busOf(lastContext(), calm).gain.events.map((event) => event[0]);
+    expect(kinds).toContain('curve');
+    expect(kinds).not.toContain('linear');
+    expect(lastCurve(busOf(lastContext(), calm)).values.at(-1)).toBe(1);
   });
 
   it('cross the score’s piece that stands in an empty place as they cross each other', async () => {

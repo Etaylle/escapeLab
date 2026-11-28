@@ -964,12 +964,19 @@ export function fadeTo(
 /** How many points a fade heard on the quarter sine is laid in (`powerFadeTo`). */
 const POWER_POINTS = 32;
 
+/** How far a straight line has come where the quarter sine is heard at `level`. */
+const alongOf = (level: number): number =>
+  (2 / Math.PI) * Math.asin(Math.min(1, Math.max(0, level)));
+
 /**
  * Moves `param`, which follows `fade`, on to `to` as `fadeTo` does, but heard on the quarter sine
  * of where the straight line stands: of two sounds crossing so, one up and one down over the same
  * span, the powers add up to one throughout (sin² + cos²), as two recordings that share no phase
  * need it. Returns the straight fade the curve follows: `levelAt` of it says how far it has come,
- * and a fade that follows it — straight or curved — starts from there.
+ * and a fade that follows it starts from there. Where `fade` was laid straight and is still on
+ * its way (`straight`), the param stands at the line's own level, not at its sine: the curve
+ * takes it up at that level — the line it follows starts where the sine is that loud — so that
+ * nothing jumps.
  */
 export function powerFadeTo(
   param: AudioParam,
@@ -977,10 +984,12 @@ export function powerFadeTo(
   now: number,
   [start, end]: readonly [number, number],
   to: number,
+  straight = false,
 ): Fade {
   const last = Math.max(end, start + 0.001, now + 0.001);
-  const next: Fade = { from: levelAt(fade, start), to, start, end: last };
-  const along = (t: number): number => (t <= start ? levelAt(fade, t) : levelAt(next, t));
+  const before = (t: number): number => (straight ? alongOf(levelAt(fade, t)) : levelAt(fade, t));
+  const next: Fade = { from: before(start), to, start, end: last };
+  const along = (t: number): number => (t <= start ? before(t) : levelAt(next, t));
   const heard = Float32Array.from({ length: POWER_POINTS }, (_, i) =>
     Math.sin((Math.PI / 2) * along(now + ((last - now) * i) / (POWER_POINTS - 1))),
   );
