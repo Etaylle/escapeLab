@@ -751,7 +751,8 @@ deinen Platz), Overcooked 2 (die Crew wählt zwischen Warten und Weiterspielen).
   überblendet, und jedes läuft dort weiter, wo es aufgehört hat.
 - Lizenz: Ohne `source` und `licence` (in `pack.json` im Ordner oder als `--source`/`--licence`)
   bleibt das Paket auf dem eigenen Rechner (eine `.gitignore` in seinen beiden Ordnern); mit beiden
-  darf es ins Repo und steht in der Lizenztabelle. `--default` macht es zum Paket, das spielt, bis
+  darf es ins Repo und steht in der Lizenztabelle; nur dann ist es auf der Website zu hören (sie
+  wird aus dem Repo gebaut). Ein einmal committetes Paket macht der Befehl nicht wieder lokal. `--default` macht es zum Paket, das spielt, bis
   jemand wählt.
 - Offen: nach Gehör — ob 3 s Überblendung zwischen echten Songs trägt, ob die Schleife am Liedende
   sauber klingt, ob Gesang unter dem Funk stört (gerechnet: 28,6 dB Abstand); der Standard

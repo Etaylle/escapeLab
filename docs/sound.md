@@ -2109,7 +2109,9 @@ or ogg, whatever afconvert reads. Any subset will do. **A place without a file p
 own piece of that place**: the import writes the Hauspartitur's entry into the pack there, so a
 pack of `calm` and `critical` alone plays the score's „Druck" as its tense stem, and the Feinwahl
 and the Nennungen say so. A `pack.json` beside the pieces is optional: `name` — what the settings
-call the pack, else the folder's name — and `source` and `licence` (below). The pack's id is the
+call the pack, else the folder's name — `source` and `licence` (below), and `titles`, a title for
+single pieces by their place (`{ "titles": { "calm": "Stille Stunde" } }`); a piece without one is
+called by its place as the settings name it („Einsatz · ruhig", `packFile.ts` `SLOT_NAMES`). The pack's id is the
 folder's name in plain letters („Nächte & Straßen" → `nachte-strassen`); a name one of the game's
 own packs has is refused.
 
@@ -2125,7 +2127,8 @@ own packs has is refused.
 | levels | measured as encoded, brought to the score's −19 LUFS by its gain (`pcm.ts` `lufsOf`) | — |
 | writes | `public/music/packs/<id>/<place>.m4a`, `audio/packs/<id>/pack.json` with `imported` and `unaligned`, the table under Lizenz, the default where asked | — |
 
-Every problem of a run is said at once, the exit code is 1 and nothing is changed; `--dry-run`
+Every problem of a run is said at once — the pieces are heard also where the name or the terms
+are wrong — the exit code is 1 and nothing is changed; `--dry-run`
 says the same and each piece's length, level, loop and size, and changes nothing either. The pack
 is built whole or not at all: its pieces are encoded as parts and moved in together.
 
@@ -2143,7 +2146,7 @@ place's kind, the script's settings and the code that hears, cuts and builds a p
 own sections and `pcm.ts`). A second run hears nothing and writes nothing; a source changed makes
 that piece anew alone; a file taken out of the folder takes its place out of the pack, its `.m4a`
 with it, and the score's piece stands there again. To take a whole pack out, delete
-`audio/packs/<id>/` and `public/music/packs/<id>/`.
+`audio/packs/<id>/` and `public/music/packs/<id>/` (`git rm -r` them where it was committed).
 
 **Songs are not stems** (`music.ts`). The score's three stems share a key, a tempo and a bar grid
 and change on the bar line; a found pack's stems, looping by crossfade, already change at once but
@@ -2152,14 +2155,19 @@ starts over at every change of pressure is its first verse forever. So the pack 
 `musicPacks.ts` carries that to every piece of it — the score's piece standing in an empty place
 too — and a change to or from such a piece:
 
-- comes at once, 0.3 s on (`PREPARE_S`), with no bar to wait for;
+- comes at once, 0.3 s on (`PREPARE_S`), with no bar to wait for — for the whole change: where
+  the Feinwahl puts one song among the score's stems, the score's stem a song crosses starts with
+  the change too, from its beginning, under the same curve (`free`); only a change between two
+  stems on bars keeps the bar and its straight 2 s;
 - crosses over 3 s (`UNALIGNED_FADE_S`) on the quarter sine and its mirror, so that the two songs'
   powers add up to one throughout (`audio.ts` `powerFadeTo`: the straight fade the game counts by,
-  heard on a curve; a change turned round mid-way starts from where it is heard, with no jump);
+  heard on a curve; a change turned round mid-way starts from where it is heard, and a curve that
+  takes over a straight fade still on its way starts at the level that one stands at, with no
+  jump either way);
 - stops the song going once its fade has ended — silent by then, stopped at the music's next
   look a tenth of a second on, so two songs are never heard together longer than the fade — and
   keeps where it stood (`held`);
-- takes it up from there the next time it comes, by a seek in the file the page already holds
+- takes a song up from there the next time it comes — a stem on bars always from its start — by a seek in the file the page already holds
   (a seek lands some tens of ms off, which matters where a beat is kept and not here), its next
   round coming in as if it had played on from its start.
 
@@ -2170,8 +2178,9 @@ run (Music that breathes, the table), three minutes of six: a song of four minut
 come round.
 
 **In the settings** the pack stands by its name among the packs, „Eigene Stücke" under it; the
-Feinwahl offers each of its pieces for its place, by the name of its file, and a place it left
-empty shows the score's piece. Nothing of it is fetched until it is chosen: its pack.json, a few
+Feinwahl offers each of its pieces for its place, by its title — pack.json's, else the place's
+own name — and a place it left empty shows the score's piece. The note under the packs says that
+own pieces come in at once in a run. Nothing of it is fetched until it is chosen: its pack.json, a few
 kB, is in the bundle, its files lie under `public/music/packs/`, which the service worker leaves
 out of every install (`sw/build.ts`), and a run fetches the three stems, the menu the theme and
 the lobby's piece, as they are first played.
@@ -2208,8 +2217,13 @@ and the pack stands in the table under Lizenz, which the run writes. **Without t
 this machine alone**: the run writes a `.gitignore` of `*` into both of its folders, so that no
 commit takes it and no other player ever gets it — the website is built from the repository, so
 such a pack is heard on no other machine — its attribution says „nur auf diesem Gerät eingebaut",
-and the run says all of that in plain words. One of the two without the other is
-refused.
+and the run says all of that in plain words, in German as well. The guard is written before the
+first byte lands in either folder and lifted last, and only for a pack with its terms: a run
+stopped half-way leaves nothing that could be committed. One of the two without the other is
+refused, as is a flag whose text was forgotten; a blank text is none. **A `.gitignore` takes
+nothing out of a repository**: a pack once committed stays in every clone, so a run without terms
+on a pack git tracks (`git ls-files` over its two folders) is refused, with the way out said —
+give the terms again, or `git rm -r --cached` the two folders, commit, and run it again.
 
 **The default.** `--default` names the pack in `audio/packs.default.json`, and the game plays it
 until a player picks another (`musicPacks.ts` `DEFAULT_CHOICE`; a pack named there that the build
@@ -2238,12 +2252,15 @@ of a known level "encoded" as a WAV: the command line; the folder's every proble
 check of a piece heard; the cut, the loop from the body's end and the quiet close that is kept; the
 title's 45 s; each of the eight places falling back to the score's piece; −19 LUFS as encoded; a
 second run that encodes nothing and changes no byte; one source changed, one piece made anew; a
-file removed; the name from pack.json; the licence gate both ways, the table, the default made and
-taken back; a dry run and a refused run writing nothing; the cap; the build hash.
+file removed; the name and the titles from pack.json; the licence gate both ways, a flag without
+its text, the guard standing after a run stopped at its second piece, a committed pack not called
+local, the table, the default made and taken back; a dry run and a refused run writing nothing; the cap; the build hash.
 `test/ownMusicPlay.test.ts` plays an unaligned pack of its own beside the score on the fake graph:
 the curve and its mirror equal in power, a turn mid-fade without a jump; the change at once over
 3 s; the song going stopped as its fade ends; the song taken up where it stopped and its next
-round on time; the score's piece in an empty place crossing the same way; a pack picked mid-run
+round on time; one song among the score's stems making the whole change unaligned, the score's own
+changes beside it still on the bar; a straight fade taken up mid-way at its level; a stem handed
+over in place keeping its curve; the score's piece in an empty place crossing the same way; a pack picked mid-run
 taking over at once; nothing of the pack fetched by a run or the menu before it is chosen, and
 none of it in an install; the default named, and the one the repository names; the duck.
 `test/musicPacks.test.ts` holds the found packs to their format as before and any imported pack
