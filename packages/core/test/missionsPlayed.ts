@@ -57,12 +57,19 @@ interface Roles {
    * two, whose operator carries the parts and whose reader opens the source
    */
   runner: string | null;
+  /**
+   * the fourth of the crew at a station with two consoles, where the third reads: holds the
+   * plates of the doors the station keeps open until solved; null for a smaller crew, and at a
+   * station of one console, whose plates the runner holds
+   */
+  holder: string | null;
 }
 
 /**
  * p1 works every station, p2 reads every book — except at a station with
  * two consoles, where p2 works console b and p3, if the crew has one, reads.
- * p3 runs the errands wherever the crew has one.
+ * p3 runs the errands wherever the crew has one, and p4 holds the plates of a station with two
+ * consoles.
  */
 function rolesAt(def: PuzzleDef, crew: string[]): Roles {
   const twoConsoles = moduleFor(def.type).consoles === 2;
@@ -71,6 +78,7 @@ function rolesAt(def: PuzzleDef, crew: string[]): Roles {
     partner: twoConsoles ? 'p2' : null,
     reader: (twoConsoles ? crew[2] : crew[1]) ?? null,
     runner: crew[2] ?? null,
+    holder: twoConsoles ? (crew[3] ?? null) : null,
   };
 }
 
@@ -88,15 +96,16 @@ function partsIn(state: GameState, def: PuzzleDef, roles: Roles, at: number): Ga
 
 /**
  * The plates of the doors `def`'s station keeps open until solved, by plate id, held by the
- * runner at a station of one console; none anywhere else.
+ * runner at a station of one console and by the fourth hand at one of two (`Roles.holder`);
+ * none where the crew has nobody left for them, nor where everyone presses.
  */
 function platesHeld(state: GameState, def: PuzzleDef, roles: Roles): Record<string, string[]> {
-  const { runner, partner } = roles;
-  if (runner === null || partner !== null || moduleFor(def.type).wholeCrew) {
+  const hand = roles.partner === null ? roles.runner : roles.holder;
+  if (hand === null || moduleFor(def.type).wholeCrew) {
     return {};
   }
   const plates = placesOf(state.mission, def.id).filter((place) => place.kind === 'plate');
-  return Object.fromEntries(plates.map((plate) => [plate.id, [runner]]));
+  return Object.fromEntries(plates.map((plate) => [plate.id, [hand]]));
 }
 
 /**

@@ -75,6 +75,7 @@ describe('GET /missions', () => {
     const infos = res?.body as MissionInfo[];
     expect(infos.map((info) => [info.id, info.stage])).toEqual([
       ['blackout', undefined],
+      ['abriegelung', undefined],
       ['systemcheck', undefined],
       ['uebungshalle', undefined],
       ['kettenreaktion', 'prototype'],

@@ -52,7 +52,7 @@ export function lastView(member: Walker): PlayerView {
 }
 
 /** `name`'s seat of `room` on a new connection of its own, heard from now on. */
-function connect(room: Room, playerId: string, name: string): Member {
+export function connect(room: Room, playerId: string, name: string): Member {
   const messages: ServerMessage[] = [];
   const detach = room.attach(playerId, (m) => messages.push(m));
   return { playerId, name, pass: passFor(name), messages, detach };
@@ -133,11 +133,12 @@ const inEmergency = (member: Member): boolean => lastView(member).map?.sabotage 
 /**
  * The open station worked by its module's solver on the views at its consoles until it is
  * solved: `operator` at console a, or at the station where it has one, `partner` at console b
- * or beside the operator, or reading its rules; a round a second, the moment handed to the
+ * or beside the operator, or reading its rules — unless a third, `reader`, reads them at a
+ * source; a round a second, the moment handed to the
  * solver as the crew's clock shows it. An emergency that drops the station is sat out — it
  * costs its minute — and `operator` switches the station on again.
  */
-function work(room: Room, operator: Member, partner: Member): void {
+export function work(room: Room, operator: Member, partner: Member, reader = partner): void {
   const index = lastView(operator).currentPuzzleIndex;
   const def = stationOf(room, index);
   const station = moduleFor(def.type);
@@ -153,7 +154,7 @@ function work(room: Room, operator: Member, partner: Member): void {
     const perspectives = {
       operator: views.operator,
       ...(two ? { partner: views.partner } : {}),
-      reader: views.partner,
+      reader: reader === partner ? views.partner : puzzleOf(reader),
     };
     const aid = { transcript: [], remainingSec: null, at: Date.now() };
     play(room, station.solve(def, perspectives, edgework, aid), operator, partner);
@@ -179,7 +180,7 @@ function sitOut(room: Room, operator: Member): void {
 }
 
 /** `operator` switches the station beside them on, any emergency that has the lab sat out first. */
-function switchOn(room: Room, operator: Member): void {
+export function switchOn(room: Room, operator: Member): void {
   for (let second = 0; second < 120 && inEmergency(operator); second++) {
     vi.advanceTimersByTime(1000);
   }

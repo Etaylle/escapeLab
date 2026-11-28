@@ -256,7 +256,8 @@ describe('the map walk for a whole-crew station', () => {
   });
 
   it('accepts every shipped mission', () => {
-    for (const id of ['blackout', 'systemcheck', 'kettenreaktion', 'doppelschicht']) {
+    const shipped = ['blackout', 'abriegelung', 'systemcheck', 'kettenreaktion', 'doppelschicht'];
+    for (const id of shipped) {
       const url = new URL(`../../../missions/${id}.json`, import.meta.url);
       expect(() => parseMission(JSON.parse(readFileSync(url, 'utf8'))), id).not.toThrow();
     }

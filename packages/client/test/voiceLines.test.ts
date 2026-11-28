@@ -107,10 +107,30 @@ const MS_PER_WORD = { min: 200, max: 900 } as const;
  * last word on the end card, the Funkprobe and a line of the opening silent, the words shown all
  * the same. To be emptied as the render (docs/sound.md) makes them, for every person who says
  * them. Any other line without a recording fails, and so does a line here that every one of them
- * has now. Empty since the owner's render of 2026-11-19 made the 23 texts of Blackout's new chain
- * (B-blackout2, B-blackout3) for the three of the Leitstelle.
+ * has now. Emptied by the owner's render of 2026-11-19, which made the 23 texts of Blackout's new
+ * chain (B-blackout2, B-blackout3) for the three of the Leitstelle; since A-abriegelung it holds
+ * the Abriegelung's radio — its opening, start, a nudge and a line on the solve for each station,
+ * the escape — written to fit the folder's cap.
  */
-const AWAITING_RENDER: readonly string[] = [];
+const AWAITING_RENDER: readonly string[] = [
+  'Durchsage der Leitstelle für Trakt D. Es ist 5 Uhr 42, die Frühschicht hat ' +
+    'übernommen.',
+  'Probenlager auf Sollwert, minus 80 Grad. Hauptschleuse im Normalbetrieb.',
+  'Lecksensor Probenlager über Grenzwert. Abriegelung Trakt D wird eingeleitet.',
+  'Leitstelle an Frühschicht. Trakt D hat abgeriegelt. Drei Anlagen geben je eine Karte ' +
+    'aus, alle drei gehören ans Freigabepult in der Halle.',
+  'Freigabe steht, das Schleusentor fährt auf. Durch die Schleuse nach Süden, alle ' +
+    'raus!',
+  'Die Benutzerliste zur Zugangskontrolle hängt im Archiv.',
+  'Westflügel abgenommen. Die Karte West liegt im Ausgabefach der Wache.',
+  'Das Wartungsbuch zum Sicherungskasten liegt im Probenlager, im Nordosten vom Trakt.',
+  'Technik abgenommen. Die Karte Nord liegt dort im Ausgabefach, Nordostecke.',
+  'Die Unterlagen zum Kühlkreislauf liegen im Spind im Probenlager.',
+  'Das Klemmbrett zur Signalkette liegt im Labor, östlich der Halle.',
+  'Ostflügel abgenommen. Die Karte Ost liegt im Ausgabefach vom Funkraum.',
+  'Der Schlüssel zum Aktenschrank hängt im Probenlager, in der Nordostecke.',
+  'Die drei Karten gehören ans Freigabepult mitten in der Schleusenhalle.',
+];
 
 const manifest = readManifest();
 const recordings = readdirSync(VOICE_DIR).filter((name) => /\.(m4a|mp3)$/.test(name));
@@ -1104,7 +1124,11 @@ describe('the lines that wait for a voice', () => {
     const lines = Object.fromEntries(Object.entries(manifest.lines).filter(([id]) => id !== hers));
     expect(Object.keys(lines)).toHaveLength(Object.keys(manifest.lines).length - 1);
     const before = { ...manifest, lines };
-    const planned = plan(before, 'none', voice, HELMUT_ALONE);
+    // Planned over the lines rendered so far: a line still awaiting its render would wait here
+    // too, for every person but Helmut, and is not what this test is about.
+    const awaited = new Set(AWAITING_RENDER);
+    const rendered = new Map([...shippedLines()].filter(([text]) => !awaited.has(text)));
+    const planned = plan(before, 'none', voice, HELMUT_ALONE, rendered);
     const said = waitingFor(voice, planned, HELMUT_ALONE, before);
     expect(said).toHaveLength(1);
     expect(said[0]).toContain('voice: Mila (lead) has no voice yet');
