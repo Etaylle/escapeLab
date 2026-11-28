@@ -147,6 +147,8 @@ export const isScore = (piece: PackPiece): piece is ScorePiece => 'score' in pie
 export interface Imported {
   readonly source: string | null;
   readonly licence: string | null;
+  /** the folder under music-in/ it was imported from: another folder never overwrites it */
+  readonly folder?: string;
 }
 
 /**

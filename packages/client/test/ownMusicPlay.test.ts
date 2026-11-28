@@ -40,6 +40,8 @@ const TWO_SONGS: PackFile = {
   id: 'two',
   pieces: { ...foundPack('two').pieces, calm: SCORE_PACK.pieces.calm },
 };
+/** A found pack that is no import: its tense stem goes round on bars at the score's tempo. */
+const TAKT: PackFile = foundPack('takt', { tense: { loop: { bars: { bpm: 90, count: 24 } } } });
 const ROUND_S = (ROUND.endMs - ROUND.fadeMs - ROUND.startMs) / 1000;
 const LEAD_S = ROUND.startMs / 1000;
 
@@ -71,7 +73,7 @@ afterEach(() => {
 /** The modules afresh, SONGS and TWO_SONGS shipped beside the score. */
 async function fresh() {
   vi.resetModules();
-  shipPacks(SONGS, TWO_SONGS);
+  shipPacks(SONGS, TWO_SONGS, TAKT);
   await loadedSamples();
   fetched = serveSamples();
   const music = await import('../src/world/music.js');
@@ -297,7 +299,7 @@ describe('the stems of an unaligned pack', () => {
     expect(kinds.slice(kinds.lastIndexOf('curve'))).toEqual(['curve']);
   });
 
-  it('make a change with one song in it unaligned as a whole: the stem on bars at once', async () => {
+  it('make a change with one song in it unaligned whole: the stem on bars at once', async () => {
     // The Feinwahl's tense a song, calm and critical the score's.
     const { music, packs, ctx } = await started('nachtschicht');
     packs.setMusicChoice({ pack: 'nachtschicht', pieces: { tense: 'songs' } });
@@ -338,6 +340,30 @@ describe('the stems of an unaligned pack', () => {
     expect(kinds).not.toContain('curve');
     const ramp = busOf(ctx, critical).gain.ramps().at(-1);
     expect(ramp).toEqual([1, expect.closeTo(10.3 + 8 * barOf(90) + CROSSFADE_S, 6)]);
+  });
+
+  it('leave a stem on bars its bar where no song is in the change, its file late', async () => {
+    const { music, packs, ctx } = await started('nachtschicht');
+    // Calm to tense, both on bars: the change waits for the bar at 31.63.
+    vi.setSystemTime(Date.now() + STEM_DWELL_MS);
+    ctx.currentTime = 30;
+    music.setTension(tension(TENSE));
+    // The tense stem changes hands in place before its first pass, and the new file comes late.
+    packs.setMusicChoice({ pack: 'nachtschicht', pieces: { tense: 'takt' } });
+    music.setTension(tension(TENSE));
+    expect(music.musicProbe().pieces.tense).toBe('takt/tense');
+    ctx.currentTime = 33;
+    await vi.advanceTimersByTimeAsync(0);
+    music.setTension(tension(TENSE));
+    ctx.currentTime = 33.5;
+    music.setTension(tension(TENSE));
+    const [tense] = decksOf('packs/takt/tense.m4a');
+    // Its bar passed while its file came: it starts on the next one, 34.3, not as soon as it can.
+    expect(10.3 + 9 * barOf(90)).toBeCloseTo(34.3, 9);
+    vi.advanceTimersByTime(790);
+    expect(tense?.plays).toBe(0);
+    vi.advanceTimersByTime(20);
+    expect([tense?.plays, tense?.currentTime]).toEqual([1, 0]);
   });
 
   it('take a stem up mid-way of a straight fade without a jump as a song crosses it', async () => {

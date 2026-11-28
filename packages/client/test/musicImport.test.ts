@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -201,16 +202,15 @@ describe('the command line', () => {
     expect(() => optionsOf(['a', 'b'])).toThrow('one pack a run, not a, b');
   });
 
-  it('refuses a flag whose text was forgotten, and takes a blank text as none', () => {
+  it('refuses a flag whose text was forgotten or is blank', () => {
     expect(() => optionsOf(['nacht', '--source'])).toThrow('--source needs a text after it');
     expect(() => optionsOf(['nacht', '--source', '--licence', 'Pro'])).toThrow(
       /--source needs a text after it[^]*--source braucht einen Text/,
     );
     expect(() => optionsOf(['--licence', '--dry-run', 'nacht'])).toThrow('--licence needs');
-    expect(optionsOf(['nacht', '--source', '   ', '--licence', ''])).toMatchObject({
-      source: null,
-      licence: null,
-    });
+    // A blank text is a forgotten one.
+    expect(() => optionsOf(['nacht', '--source', '   '])).toThrow('--source needs a text');
+    expect(() => optionsOf(['nacht', '--licence', ''])).toThrow('--licence needs a text');
     expect(optionsOf(['nacht', '--source', '  Suno  '])).toMatchObject({ source: 'Suno' });
   });
 
@@ -232,13 +232,28 @@ describe('the command line', () => {
     runWith(options('Mein Pack'), benchOf(places));
     expect(said.filter((line) => line.includes('problem: '))).toEqual([
       '  problem: the folders „Mein Pack“ and „mein-pack“ both make the pack mein-pack, and one ' +
-        'would overwrite the other: rename one of them',
+        'would overwrite the other: rename one of them (Deutsch: die Ordner „Mein Pack“ und ' +
+        '„mein-pack“ ergeben beide das Paket mein-pack: einen umbenennen)',
     ]);
     expect([process.exitCode, encodes]).toEqual([1, 0]);
     rmSync(join(places.drop, 'mein-pack'), { recursive: true });
     process.exitCode = 0;
     runWith(options('Mein Pack'), benchOf(places));
     expect([process.exitCode, encodes]).toEqual([0, 3]);
+    expect(packOf(places, 'mein-pack').imported?.folder).toBe('Mein Pack');
+    // Later another folder comes to the same id, the first one gone: the pack remembers its own.
+    rmSync(join(places.drop, 'Mein Pack'), { recursive: true });
+    drop(places, 'mein pack!', { 'calm.wav': { seconds: 40 } });
+    const before = readFileSync(join(places.packs, 'mein-pack', 'pack.json'), 'utf8');
+    said = [];
+    runWith(options('mein pack!'), benchOf(places));
+    expect(said.filter((line) => line.includes('problem: '))).toEqual([
+      expect.stringMatching(
+        /the pack mein-pack was imported from the folder „Mein Pack“, and „mein pack!“.*Deutsch: /,
+      ),
+    ]);
+    expect(readFileSync(join(places.packs, 'mein-pack', 'pack.json'), 'utf8')).toBe(before);
+    expect([process.exitCode, encodes]).toEqual([1, 3]);
   });
 
   it('makes a plain id of a folder’s name', () => {
@@ -274,10 +289,13 @@ describe('the folder', () => {
       ['tense', 'tense.mp3'],
     ]);
     expect(folder.problems).toEqual([
-      expect.stringContaining('pack.json does not read as JSON'),
-      'kalm.wav names no place of the music — did you mean calm.wav?',
-      'notes.txt is no music file — mp3, wav, m4a, flac, ogg are',
-      'tense.mp3 and tense.wav both fill tense: keep one',
+      expect.stringMatching(/^pack\.json does not read as JSON.*Deutsch: pack\.json ist kein/),
+      'kalm.wav names no place of the music — did you mean calm.wav? (Deutsch: kalm.wav nennt ' +
+        'keinen Platz der Musik — war calm.wav gemeint?)',
+      'notes.txt is no music file — mp3, wav, m4a, flac, ogg are (Deutsch: notes.txt ist keine ' +
+        'Musikdatei — erlaubt sind mp3, wav, m4a, flac, ogg)',
+      'tense.mp3 and tense.wav both fill tense: keep one (Deutsch: tense.mp3 und tense.wav ' +
+        'belegen beide tense: nur eine behalten)',
     ]);
   });
 
@@ -286,8 +304,9 @@ describe('the folder', () => {
     const dir = drop(places, 'leer', {});
     writeFileSync(join(dir, 'pack.json'), '[]');
     expect(readFolder(dir).problems).toEqual([
-      'pack.json holds no object — { "name": …, "source": … }',
-      expect.stringContaining('no piece in the folder — name them menu-theme, lobby'),
+      'pack.json holds no object — { "name": …, "source": … } (Deutsch: pack.json enthält kein ' +
+        'Objekt)',
+      expect.stringMatching(/^no piece in the folder — name them menu-theme, lobby.*Deutsch: kein/),
     ]);
   });
 });
@@ -348,19 +367,24 @@ describe('a piece heard', () => {
 
   it('refuses a piece too short for its place, too long, silent or nearly so', () => {
     expect(hear('calm', songOf({ seconds: MIN_LOOP_S + 4 })).problems).toEqual([
-      `it goes round in 29.0 s, under the ${MIN_LOOP_S} s of a loop`,
+      `it goes round in 29.0 s, under the ${MIN_LOOP_S} s of a loop (Deutsch: seine Schleife ` +
+        `dauert 29.0 s, weniger als ${MIN_LOOP_S} s: zu kurz)`,
     ]);
     expect(hear('calm', songOf({ seconds: MIN_LOOP_S + 5 })).problems).toEqual([]);
     expect(hear('end-lost', songOf({ seconds: MIN_ONCE_S - 1 })).problems).toEqual([
-      `it lasts 9.0 s, under the ${MIN_ONCE_S} s of a piece played once`,
+      expect.stringMatching(/^it lasts 9\.0 s, under the 10 s of a piece played once \(Deutsch/),
     ]);
     expect(hear('end-lost', songOf({ seconds: MIN_ONCE_S })).problems).toEqual([]);
     expect(hear('lobby', songOf({ seconds: MAX_PIECE_S + 1 })).problems).toEqual([
-      `it lasts 361.0 s, over the ${MAX_PIECE_S} s a piece may`,
+      expect.stringMatching(/^it lasts 361\.0 s, over the 360 s a piece may \(Deutsch: es dauert/),
     ]);
-    expect(hear('lobby', songOf({ seconds: 40, level: 0 })).problems).toEqual(['it is silent']);
+    expect(hear('lobby', songOf({ seconds: 40, level: 0 })).problems).toEqual([
+      'it is silent (Deutsch: es ist still)',
+    ]);
     const faint = hear('lobby', songOf({ seconds: 40, level: 0.0015 }));
-    expect(faint.problems).toEqual([expect.stringMatching(/^it is nearly silent: -\d+\.\d LUFS/)]);
+    expect(faint.problems).toEqual([
+      expect.stringMatching(/^it is nearly silent: -\d+\.\d LUFS.*Deutsch: es ist fast still/),
+    ]);
   });
 
   it('refuses a master cut off at full scale, and only says a lighter clipping', () => {
@@ -377,7 +401,9 @@ describe('a piece heard', () => {
     (peaks.channels[0] as Float32Array)[100] = 1;
     expect(clippedShare(peaks)).toBe(0);
     const heavy = hear('calm', square(CLIP_REFUSED * 2));
-    expect(heavy.problems).toEqual([expect.stringMatching(/^it is clipped: 0\.2\d % of its/)]);
+    expect(heavy.problems).toEqual([
+      expect.stringMatching(/^it is clipped: 0\.2\d % of its.*Deutsch: es ist übersteuert/),
+    ]);
     const light = hear('calm', square(CLIP_REFUSED / 4));
     expect(light.problems).toEqual([]);
     expect(light.warnings).toEqual([expect.stringMatching(/^0\.0[23] % of it is clipped$/)]);
@@ -516,8 +542,8 @@ describe('a pack imported', () => {
     said = [];
     runWith(options('nacht'), benchOf(places));
     expect(said.filter((line) => line.includes('problem: '))).toEqual([
-      '  problem: "titles" names kalm, no place of the music — did you mean calm?',
-      '  problem: "titles" gives tense no text',
+      expect.stringMatching(/"titles" names kalm, no place of the music — did you mean calm\? \(D/),
+      '  problem: "titles" gives tense no text (Deutsch: „titles“ gibt tense keinen Text)',
     ]);
     writeFileSync(join(dir, 'pack.json'), JSON.stringify({ titles: ['x'] }));
     said = [];
@@ -574,7 +600,7 @@ describe('the licence gate', () => {
     writeFileSync(join(dir, 'pack.json'), JSON.stringify(terms));
     runWith(options('nacht'), benchOf(places));
     expect(guarded(places, 'nacht')).toEqual([false, false]);
-    expect(packOf(places, 'nacht').imported).toEqual(terms);
+    expect(packOf(places, 'nacht').imported).toEqual({ ...terms, folder: 'nacht' });
     expect(pieceOf(places, 'nacht', 'calm')).toMatchObject({
       source: 'Suno, suno.com',
       attribution:
@@ -599,13 +625,15 @@ describe('the licence gate', () => {
     const dir = drop(places, 'nacht', STEMS);
     writeFileSync(join(dir, 'pack.json'), JSON.stringify({ source: 'A', licence: 'B' }));
     runWith(options('nacht', { source: 'C' }), benchOf(places));
-    expect(packOf(places, 'nacht').imported).toEqual({ source: 'C', licence: 'B' });
+    expect(packOf(places, 'nacht').imported).toMatchObject({ source: 'C', licence: 'B' });
     writeFileSync(join(dir, 'pack.json'), JSON.stringify({ source: 'A', licence: ' ' }));
     said = [];
     runWith(options('nacht'), benchOf(places));
-    expect(said.join('\n')).toContain('a source and a licence go together: one of them is missing');
+    expect(said.join('\n')).toContain(
+      'a source and a licence go together: one of them is missing (Deutsch: Quelle und Lizenz',
+    );
     expect(process.exitCode).toBe(1);
-    expect(packOf(places, 'nacht').imported).toEqual({ source: 'C', licence: 'B' });
+    expect(packOf(places, 'nacht').imported).toMatchObject({ source: 'C', licence: 'B' });
   });
 
   it('guards both folders before the first byte lands, whatever stops the run', () => {
@@ -648,12 +676,26 @@ describe('the licence gate', () => {
     expect([process.exitCode, guarded(places, 'nacht')]).toEqual([0, [true, true]]);
   });
 
-  it('finds what git tracks under a folder, and nothing where there is no repository', () => {
+  it('asks git what it tracks under a folder, in a repository of the test’s own', () => {
     const places = placesIn();
+    const git = (...args: string[]): void => {
+      execFileSync('git', args, { cwd: places.packs, stdio: 'pipe' });
+    };
+    // No repository: nothing is committed, and the run says so.
     expect(trackedByGit([join(places.packs, 'gone')])).toEqual([]);
-    expect(trackedByGit([places.packs])).toEqual([]);
-    const here = new URL('../audio/packs/nachtschicht', import.meta.url).pathname;
-    expect(trackedByGit([here])).toEqual([expect.stringMatching(/nachtschicht\/pack\.json$/)]);
+    expect(trackedByGit([join(places.packs, DEFAULT_PACK)])).toEqual([]);
+    expect(said.at(-1)).toMatch(/lies in no git repository — nothing of it is committed$/);
+    git('init', '-q');
+    mkdirSync(join(places.packs, 'nacht'));
+    writeFileSync(join(places.packs, 'nacht', 'pack.json'), '{}');
+    expect(trackedByGit([join(places.packs, 'nacht')])).toEqual([]);
+    git('add', 'nacht/pack.json');
+    expect(trackedByGit([join(places.packs, 'nacht')])).toEqual(['pack.json']);
+    // A git that fails for any other reason stops the run: the pack is not taken for uncommitted.
+    writeFileSync(join(places.packs, '.git', 'index'), 'broken');
+    expect(() => trackedByGit([join(places.packs, 'nacht')])).toThrow(
+      /git could not say what is committed under .*nacht/,
+    );
   });
 
   it('makes a pack the default only with its terms, and takes that back without the flag', () => {
@@ -697,10 +739,10 @@ describe('a run that changes nothing', () => {
     expect(all).toContain('  lobby  no file — the score');
     expect(said.filter((line) => line.includes('problem: '))).toEqual([
       expect.stringContaining('it goes round in 7.0 s'),
-      '    problem: it is silent',
+      '    problem: it is silent (Deutsch: es ist still)',
       expect.stringContaining('it lasts 3.0 s, under'),
-      expect.stringContaining('it cannot be decoded ('),
-      '  problem: kritisch.wav names no place of the music — did you mean critical.wav?',
+      expect.stringMatching(/it cannot be decoded \(.*Deutsch: die Datei lässt sich nicht lesen/),
+      expect.stringContaining('kritisch.wav names no place of the music — did you mean critical'),
     ]);
     expect(said.at(-1)).toBe('music-import: 5 problem(s) — nothing was changed');
     expect(outcome).toEqual({ id: 'nacht', problems: 5 });
@@ -709,7 +751,7 @@ describe('a run that changes nothing', () => {
     runWith(options('nacht', { dryRun: true, source: 'Suno' }), benchOf(places));
     expect(said.at(-1)).toBe('music-import: 6 problem(s) — nothing was changed');
     expect(said.join('\n')).toContain('Quelle und Lizenz gehören zusammen');
-    expect(said.join('\n')).toContain('    problem: it is silent');
+    expect(said.join('\n')).toContain('    problem: it is silent (Deutsch');
     expect(process.exitCode).toBe(1);
     expect([existsSync(places.music), existsSync(join(places.packs, 'nacht'))]).toEqual([
       false,
@@ -756,7 +798,7 @@ describe('a run that changes nothing', () => {
     expect(OWN_PACK_CAP).toBe(32 * 1024 * 1024);
     expect(said.filter((line) => line.includes('problem: '))).toEqual([
       expect.stringMatching(/sound\.md has lost the two lines the table of imported packs/),
-      '  problem: about 32.0 MB in all, over the 32.0 MB of a pack',
+      expect.stringMatching(/about 32\.0 MB in all, over the 32\.0 MB of a pack \(Deutsch: zus/),
     ]);
     expect([existsSync(places.music), encodes]).toEqual([false, 0]);
   });

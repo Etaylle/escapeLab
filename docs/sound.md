@@ -2133,7 +2133,9 @@ says the same and each piece's length, level, loop and size, and changes nothing
 of a pack changes before every piece of it is built: the pieces are encoded as parts, then moved in
 one after the other, pack.json last (a run killed in that last moment leaves files newer than
 pack.json, which the next run sets right). Two folders whose names come to one id („Mein Pack",
-„mein-pack") are refused, for one would overwrite the other.
+„mein-pack") are refused, for one would overwrite the other: a pack remembers the folder it was
+imported from (`imported.folder`), and no other folder writes over it. Every problem the owner has
+to set right is said in German as well.
 
 **Where a loop's fade starts.** A song is no loop: its end has no twin of its start, so no seam is
 sought (`seam.ts` is for found music cut to 60–120 s). The start simply comes in under the end.
@@ -2223,10 +2225,12 @@ such a pack is heard on no other machine — its attribution says „nur auf die
 and the run says all of that in plain words, in German as well. The guard is written before the
 first byte lands in either folder and lifted last, and only for a pack with its terms: a run
 stopped half-way leaves nothing that could be committed. One of the two without the other is
-refused, as is a flag whose text was forgotten; a blank text is none. **A `.gitignore` takes
+refused, as is a flag whose text was forgotten or is blank. **A `.gitignore` takes
 nothing out of a repository**: a pack once committed stays in every clone, so a run without terms
 on a pack git tracks (`git ls-files` over its two folders) is refused, with the way out said —
-give the terms again, or `git rm -r --cached` the two folders, commit, and run it again.
+give the terms again, or `git rm -r --cached` the two folders, commit, and run it again. Where git
+cannot be asked the run stops with what git said; only a folder in no repository at all counts as
+uncommitted, which the run says.
 
 **The default.** `--default` names the pack in `audio/packs.default.json`, and the game plays it
 until a player picks another (`musicPacks.ts` `DEFAULT_CHOICE`; a pack named there that the build

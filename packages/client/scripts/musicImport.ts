@@ -169,18 +169,24 @@ export interface Bench {
 
 /**
  * The files under `folders` that git tracks, as `git ls-files` names them; none for a folder that
- * is not there, and none where this is no checkout of a repository — then nothing is committed.
+ * is not there. Where this is no checkout of a repository nothing is committed, which is said;
+ * any other failure of git stops the run with what git said — a pack is never taken for
+ * uncommitted because git could not be asked.
  */
 export function trackedByGit(folders: readonly string[]): string[] {
   const there = folders.filter((folder) => existsSync(folder));
   const [first] = there;
   if (first === undefined) return [];
   try {
-    const options = { cwd: dirname(first), encoding: 'utf8', stdio: 'pipe' } as const;
+    const options = { cwd: first, encoding: 'utf8', stdio: 'pipe' } as const;
     const listed = execFileSync('git', ['ls-files', '--', ...there], options);
     return listed.split('\n').filter((line) => line !== '');
-  } catch {
-    // No repository here, or no git on this machine: nothing of the pack is committed.
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    if (!/not a git repository/i.test(why)) {
+      throw new Error(`music-import: git could not say what is committed under ${first}: ${why}`);
+    }
+    console.log(`music-import: ${first} lies in no git repository — nothing of it is committed`);
     return [];
   }
 }
@@ -196,13 +202,17 @@ export interface Options {
 
 const USAGE = '<pack-name> [--dry-run] [--default] [--source <text>] [--licence <text>]';
 
+/** What the owner has to set right, said in English as the scripts speak, and in German. */
+const both = (english: string, german: string): string => `${english} (Deutsch: ${german})`;
+
 /** The options that stand alone, and those a text follows. */
 const SWITCHES = ['--dry-run', '--default'];
 const TEXTS = ['--source', '--licence'];
 
-/** The text given after the option `flag`; fails, naming it, where none follows. */
+/** The text given after the option `flag`; fails, naming it, where none follows, or a blank one. */
 function textAfter(flag: string, value: string | undefined): string {
-  if (value !== undefined && !value.startsWith('--')) return value.trim();
+  const text = value?.trim() ?? '';
+  if (text !== '' && !text.startsWith('--')) return text;
   throw new Error(
     `music-import: ${flag} needs a text after it — ${USAGE}\n` +
       `  (${flag} braucht einen Text dahinter, in Anführungszeichen.)`,
@@ -228,7 +238,7 @@ function argsOf(args: readonly string[]) {
 export function optionsOf(args: readonly string[]): Options {
   const { switches, texts, names } = argsOf(args);
   if (names.length > 1) throw new Error(`music-import: one pack a run, not ${names.join(', ')}`);
-  const text = (flag: string): string | null => texts.get(flag) || null;
+  const text = (flag: string): string | null => texts.get(flag) ?? null;
   return {
     pack: names[0] ?? null,
     dryRun: switches.has('--dry-run'),
@@ -313,10 +323,13 @@ function metaOf(path: string): { meta: Record<string, unknown>; problems: string
     if (read !== null && typeof read === 'object' && !Array.isArray(read)) {
       return { meta: read as Record<string, unknown>, problems: [] };
     }
-    return { meta: {}, problems: [`${META_FILE} holds no object — { "name": …, "source": … }`] };
+    const german = `${META_FILE} enthält kein Objekt`;
+    const english = `${META_FILE} holds no object — { "name": …, "source": … }`;
+    return { meta: {}, problems: [both(english, german)] };
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
-    return { meta: {}, problems: [`${META_FILE} does not read as JSON: ${why}`] };
+    const german = `${META_FILE} ist kein gültiges JSON`;
+    return { meta: {}, problems: [both(`${META_FILE} does not read as JSON: ${why}`, german)] };
   }
 }
 
@@ -325,12 +338,23 @@ function placeOf(name: string): { slot: Slot } | { problem: string } {
   const ending = extname(name).slice(1).toLowerCase();
   const stem = name.slice(0, name.length - extname(name).length).toLowerCase();
   if (!(KINDS as readonly string[]).includes(ending)) {
-    return { problem: `${name} is no music file — ${KINDS.join(', ')} are` };
+    const kinds = KINDS.join(', ');
+    return {
+      problem: both(
+        `${name} is no music file — ${kinds} are`,
+        `${name} ist keine Musikdatei — erlaubt sind ${kinds}`,
+      ),
+    };
   }
   const slot = SLOTS.find((each) => each === stem);
   if (slot !== undefined) return { slot };
   const near = `${nearestSlot(stem)}${extname(name)}`;
-  return { problem: `${name} names no place of the music — did you mean ${near}?` };
+  return {
+    problem: both(
+      `${name} names no place of the music — did you mean ${near}?`,
+      `${name} nennt keinen Platz der Musik — war ${near} gemeint?`,
+    ),
+  };
 }
 
 /** The folder `dir` read: its pieces by place, its pack.json, and every problem in it. */
@@ -342,11 +366,23 @@ export function readFolder(dir: string): Folder {
     const place = placeOf(name);
     if ('problem' in place) problems.push(place.problem);
     else if (files.has(place.slot)) {
-      problems.push(`${files.get(place.slot)} and ${name} both fill ${place.slot}: keep one`);
+      const first = files.get(place.slot);
+      problems.push(
+        both(
+          `${first} and ${name} both fill ${place.slot}: keep one`,
+          `${first} und ${name} belegen beide ${place.slot}: nur eine behalten`,
+        ),
+      );
     } else files.set(place.slot, name);
   }
   if (files.size === 0) {
-    problems.push(`no piece in the folder — name them ${SLOTS.join(', ')} (${KINDS.join(', ')})`);
+    const names = `${SLOTS.join(', ')} (${KINDS.join(', ')})`;
+    problems.push(
+      both(
+        `no piece in the folder — name them ${names}`,
+        `kein Stück im Ordner — die Dateien heißen ${names}`,
+      ),
+    );
   }
   return { files, meta, problems };
 }
@@ -358,6 +394,8 @@ const textOf = (value: unknown): string | null =>
 /** What a run knows of the pack before it hears a piece. */
 export interface Named {
   readonly id: string;
+  /** the folder under music-in/ the pack is imported from */
+  readonly folder: string;
   readonly name: string;
   readonly imported: Imported;
   /** what pack.json calls single pieces (`titles`), by place */
@@ -373,7 +411,8 @@ export function titlesOf(meta: Folder['meta']): Pick<Named, 'titles' | 'problems
   const given = meta['titles'];
   if (given === undefined) return { titles: {}, problems: [] };
   if (given === null || typeof given !== 'object' || Array.isArray(given)) {
-    return { titles: {}, problems: ['"titles" in pack.json holds no object — { "calm": "…" }'] };
+    const english = '"titles" in pack.json holds no object — { "calm": "…" }';
+    return { titles: {}, problems: [both(english, '„titles“ in pack.json ist kein Objekt')] };
   }
   const titles: Partial<Record<Slot, string>> = {};
   const problems: string[] = [];
@@ -382,8 +421,15 @@ export function titlesOf(meta: Folder['meta']): Pick<Named, 'titles' | 'problems
     const title = textOf(value);
     if (slot === undefined) {
       const near = nearestSlot(key);
-      problems.push(`"titles" names ${key}, no place of the music — did you mean ${near}?`);
-    } else if (title === null) problems.push(`"titles" gives ${key} no text`);
+      problems.push(
+        both(
+          `"titles" names ${key}, no place of the music — did you mean ${near}?`,
+          `„titles“ nennt ${key}, keinen Platz der Musik — war ${near} gemeint?`,
+        ),
+      );
+    } else if (title === null) {
+      problems.push(both(`"titles" gives ${key} no text`, `„titles“ gibt ${key} keinen Text`));
+    }
     else titles[slot] = title;
   }
   return { titles, problems };
@@ -401,9 +447,29 @@ function packBefore(packs: string, id: string): PackFile | null {
 
 /** What is wrong with the id `id` the folder `folder` leaves, a pack lying under it `before`. */
 function idProblems(folder: string, id: string, before: PackFile | null): string[] {
-  if (id === '') return [`„${folder}“ leaves no id: name the folder with letters or digits`];
-  if (before === null || before.imported !== undefined) return [];
-  return [`${id} is a pack of the game already (${before.title}): name the folder otherwise`];
+  if (id === '') {
+    const german = `„${folder}“ ergibt keinen Namen: den Ordner mit Buchstaben oder Ziffern nennen`;
+    return [both(`„${folder}“ leaves no id: name the folder with letters or digits`, german)];
+  }
+  if (before === null) return [];
+  if (before.imported === undefined) {
+    return [
+      both(
+        `${id} is a pack of the game already (${before.title}): name the folder otherwise`,
+        `${id} ist schon ein Paket des Spiels: den Ordner anders nennen`,
+      ),
+    ];
+  }
+  const from = before.imported.folder;
+  if (from === undefined || from === folder) return [];
+  return [
+    both(
+      `the pack ${id} was imported from the folder „${from}“, and „${folder}“ comes to the ` +
+        'same id: it would overwrite that pack — rename this folder',
+      `das Paket ${id} stammt aus dem Ordner „${from}“, und „${folder}“ ergibt denselben ` +
+        'Namen: Es würde jenes Paket überschreiben — diesen Ordner umbenennen',
+    ),
+  ];
 }
 
 /** What is wrong with the terms `imported` states, and with a default asked for under them. */
@@ -413,15 +479,19 @@ function termsProblems(imported: Imported, makeDefault: boolean): string[] {
   return [
     ...(half
       ? [
-          'a source and a licence go together: one of them is missing ' +
-            '(Quelle und Lizenz gehören zusammen: eine von beiden fehlt)',
+          both(
+            'a source and a licence go together: one of them is missing',
+            'Quelle und Lizenz gehören zusammen: eine von beiden fehlt',
+          ),
         ]
       : []),
     ...(local
       ? [
-          '--default needs a source and a licence: a default is for everyone, and a pack ' +
-            'without them stays on this machine (--default braucht Quelle und Lizenz: ohne ' +
-            'sie bleibt das Paket auf diesem Rechner)',
+          both(
+            '--default needs a source and a licence: a default is for everyone, and a pack ' +
+              'without them stays on this machine',
+            '--default braucht Quelle und Lizenz: ohne sie bleibt das Paket auf diesem Rechner',
+          ),
         ]
       : []),
   ];
@@ -451,7 +521,7 @@ export function namedOf(
     ...termsProblems(imported, options.makeDefault),
     ...titled,
   ];
-  return { id, name: textOf(meta['name']) ?? folder, imported, titles, problems };
+  return { id, folder, name: textOf(meta['name']) ?? folder, imported, titles, problems };
 }
 
 // --- hearing a piece ------------------------------------------------------------------------
@@ -565,14 +635,29 @@ export function cutOf(slot: Slot, pcm: Pcm): Cut {
 function lengthFlaws(slot: Slot, cut: Cut): string[] {
   const seconds = (cut.span[1] - cut.span[0]) / 1000;
   const said = seconds.toFixed(1);
-  if (seconds > MAX_PIECE_S) return [`it lasts ${said} s, over the ${MAX_PIECE_S} s a piece may`];
+  if (seconds > MAX_PIECE_S) {
+    return [
+      both(
+        `it lasts ${said} s, over the ${MAX_PIECE_S} s a piece may`,
+        `es dauert ${said} s, mehr als die ${MAX_PIECE_S} s, die ein Stück darf: kürzen`,
+      ),
+    ];
+  }
   if (cut.loop === null) {
-    const short = `it lasts ${said} s, under the ${MIN_ONCE_S} s of a piece played once`;
+    const short = both(
+      `it lasts ${said} s, under the ${MIN_ONCE_S} s of a piece played once`,
+      `es dauert ${said} s, weniger als die ${MIN_ONCE_S} s eines einmal gespielten Stücks`,
+    );
     return seconds < MIN_ONCE_S ? [short] : [];
   }
   const round = crossfadePeriod(cut.loop);
   if (round < MIN_LOOP_S) {
-    return [`it goes round in ${round.toFixed(1)} s, under the ${MIN_LOOP_S} s of a loop`];
+    return [
+      both(
+        `it goes round in ${round.toFixed(1)} s, under the ${MIN_LOOP_S} s of a loop`,
+        `seine Schleife dauert ${round.toFixed(1)} s, weniger als ${MIN_LOOP_S} s: zu kurz`,
+      ),
+    ];
   }
   return crossfadeFlaws(cut.loop, cut.span[1] - cut.span[0]);
 }
@@ -599,7 +684,7 @@ export function hear(slot: Slot, pcm: Pcm): Heard {
   const kept = sliceOf(pcm, cut.span[0], cut.span[1], 0);
   const lufs = lufsOf(kept);
   if (!Number.isFinite(lufs)) {
-    return { cut, lufs, problems: ['it is silent'], warnings: [] };
+    return { cut, lufs, problems: [both('it is silent', 'es ist still')], warnings: [] };
   }
   const gainDb = TARGET_LUFS - lufs;
   const clipped = clippedShare(kept);
@@ -607,11 +692,18 @@ export function hear(slot: Slot, pcm: Pcm): Heard {
   const problems = [
     ...lengthFlaws(slot, cut),
     gainDb > MAX_GAIN_DB &&
-      `it is nearly silent: ${lufs.toFixed(1)} LUFS would need +${gainDb.toFixed(1)} dB, over ` +
-        `the ${MAX_GAIN_DB} a piece is brought up`,
+      both(
+        `it is nearly silent: ${lufs.toFixed(1)} LUFS would need +${gainDb.toFixed(1)} dB, ` +
+          `over the ${MAX_GAIN_DB} a piece is brought up`,
+        'es ist fast still: lauter exportieren',
+      ),
     clipped >= CLIP_REFUSED &&
-      `it is clipped: ${percent(clipped)} of its samples are cut off at full scale — export it ` +
-        'again with headroom, or as the generator made it',
+      both(
+        `it is clipped: ${percent(clipped)} of its samples are cut off at full scale — export ` +
+          'it again with headroom, or as the generator made it',
+        `es ist übersteuert (${percent(clipped)} der Samples abgeschnitten): mit Luft nach ` +
+          'oben neu exportieren, oder so nehmen, wie der Generator es ausgab',
+      ),
   ];
   const warnings = [
     clipped >= CLIP_SAID && clipped < CLIP_REFUSED && `${percent(clipped)} of it is clipped`,
@@ -776,7 +868,8 @@ function findPiece(job: Job, slot: Slot, file: string): Found {
     return { slot, file, build, kept: null, heard, problems: heard.problems };
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
-    const problems = [`it cannot be decoded (${why.split('\n')[0]})`];
+    const english = `it cannot be decoded (${why.split('\n')[0]})`;
+    const problems = [both(english, 'die Datei lässt sich nicht lesen: neu exportieren')];
     return { slot, file, build, kept: null, heard: null, problems };
   }
 }
@@ -868,7 +961,7 @@ export function packFileOf(named: Named, built: readonly Built[], packs: string)
     composers: [OWN_AUTHOR],
     pieces,
     unaligned: true,
-    imported: named.imported,
+    imported: { ...named.imported, folder: named.folder },
   };
 }
 
@@ -1088,9 +1181,13 @@ function committedProblems({ named, out, bench }: Job): string[] {
 function twinProblems(folder: string, id: string, drop: string): string[] {
   const twins = foldersIn(drop).filter((other) => other !== folder && idOf(other) === id);
   if (id === '' || twins.length === 0) return [];
+  const others = twins.join('“, „');
   return [
-    `the folders „${folder}“ and „${twins.join('“, „')}“ both make the pack ${id}, and one ` +
-      'would overwrite the other: rename one of them',
+    both(
+      `the folders „${folder}“ and „${others}“ both make the pack ${id}, and one would ` +
+        'overwrite the other: rename one of them',
+      `die Ordner „${folder}“ und „${others}“ ergeben beide das Paket ${id}: einen umbenennen`,
+    ),
   ];
 }
 
@@ -1119,7 +1216,10 @@ function survey(options: Options, bench: Bench): Survey {
   const job: Job = { dir, out, named, before, bench };
   const found = [...read.files].map(([slot, file]) => findPiece(job, slot, file));
   const bytes = bytesAbout(found, out);
-  const cap = `about ${mb(bytes)} in all, over the ${mb(OWN_PACK_CAP)} of a pack`;
+  const cap = both(
+    `about ${mb(bytes)} in all, over the ${mb(OWN_PACK_CAP)} of a pack`,
+    `zusammen etwa ${mb(bytes)}, mehr als die ${mb(OWN_PACK_CAP)} eines Pakets: Stücke kürzen`,
+  );
   const problems = [
     ...read.problems,
     ...named.problems,
