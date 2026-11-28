@@ -2192,7 +2192,9 @@ a second as afconvert writes it (72 s: 1.19 MB), so:
 A pack committed adds its size to the repository for good, and every piece changed later adds
 itself again; the command says the number as it builds. A player who chose the pack fetches some
 3 MB for the menu and 9 to 12 MB for the three stems as a run starts — whole, into memory,
-compressed, as every stem is (What a page keeps) — which Render's free plan carries (100 GB a
+compressed, as every stem is (What a page keeps), and never decoded: each plays through an
+`<audio>` element, so a phone holds at most three stems' files, 17.8 MB at six minutes each, and no
+PCM of them (the probe's `audio.decoded` names no music in a run on such a pack) — which Render's free plan carries (100 GB a
 month) and a phone on a slow line waits for: a stem not yet here is silent until it is. That, and
 the install that keeps only the score for a phone offline, is why the default stays a flag.
 
@@ -2204,8 +2206,9 @@ pack.json or as `--source` and `--licence`. With both, the pack's folders can be
 piece's attribution names them („Quelle: … · Lizenz: … · bearbeitet: Schnitt, Schleife, Pegel"),
 and the pack stands in the table under Lizenz, which the run writes. **Without them the pack is for
 this machine alone**: the run writes a `.gitignore` of `*` into both of its folders, so that no
-commit takes it and no other player ever gets it, its attribution says „nur auf diesem Gerät
-eingebaut", and the run says all of that in plain words. One of the two without the other is
+commit takes it and no other player ever gets it — the website is built from the repository, so
+such a pack is heard on no other machine — its attribution says „nur auf diesem Gerät eingebaut",
+and the run says all of that in plain words. One of the two without the other is
 refused.
 
 **The default.** `--default` names the pack in `audio/packs.default.json`, and the game plays it
@@ -2253,7 +2256,8 @@ in 4.8 s, a second run writing no byte in 0.1 s. Across the built loops' seams, 
 mixes them, the song that ends at its full level stays within 1.2 dB of its body in every half
 second; the one that fades out over 9 s is crossed from 6 dB under its body, as `bodyEndOf` puts
 it. Chromium's own gain automation, rendered offline, takes the curve, its turn mid-way and a
-straight fade after it without an error or a step over 0.0001 between samples. With that pack named
+straight fade after it without an error or a step over 0.0001 between samples. A piece held as
+a blob and taken up 23 s in by a seek plays from there, `play()` settling in 2 to 6 ms. With that pack named
 as the default the Systemcheck walkthrough's `music` and `audio` groups ran green on it (21
 captures, none skipped, none failed): its theme on the menu, „Zurücksetzen" back to it, one stream
 at the first station and in the escape, the latest element 0 to 4 ms late and 1.6 to 5.4 ms off,

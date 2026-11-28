@@ -487,6 +487,8 @@ describe('the licence gate', () => {
     expect(guarded(places, 'nacht')).toEqual([true, true]);
     expect(readFileSync(join(places.music, 'nacht', '.gitignore'), 'utf8')).toBe('*\n');
     expect(said.join('\n')).toContain('this pack plays on this machine only');
+    expect(said.join('\n')).toMatch(/The website is built from the repository.*\n.*no other machine/);
+    expect(said.join('\n')).toContain('To hear it on the website');
     expect(pieceOf(places, 'nacht', 'calm').attribution).toBe(
       `„calm“ – nacht · nur auf diesem Gerät eingebaut, ohne Quelle und Lizenz · ${EDITED}`,
     );
@@ -516,7 +518,8 @@ describe('the licence gate', () => {
     expect(doc.startsWith('# sound\n\nbefore\n\n')).toBe(true);
     expect(doc.endsWith(`${TABLE_END}\n\nafter\n`)).toBe(true);
     expect(doc).not.toContain('old');
-    expect(said.join('\n')).toMatch(/Committed, the pack adds about \d+\.\d MB to the repository/);
+    expect(said.join('\n')).toMatch(/reaches the website once its two folders are committed/);
+    expect(said.join('\n')).toMatch(/adds about \d+\.\d MB to the repository for good/);
   });
 
   it('takes the terms from the flags over pack.json, and refuses one without the other', () => {

@@ -941,15 +941,17 @@ function termsLines(named: Named, bytes: number): string[] {
   if (source === null || licence === null) {
     return [
       'music-import: no source and no licence given — this pack plays on this machine only.',
-      '  A .gitignore in both of its folders keeps it out of every commit, so no other player',
-      `  gets it. To ship it: say where the pieces come from and on what terms, in ${META_FILE}`,
-      '  ("source", "licence") or with --source and --licence, and run this again.',
+      '  The website is built from the repository, and a .gitignore in both of the pack\'s',
+      '  folders keeps it out of every commit: no other player and no other machine gets it.',
+      `  To hear it on the website: say where the pieces come from and on what terms, in`,
+      `  ${META_FILE} ("source", "licence") or with --source and --licence, run this again,`,
+      '  and commit the two folders.',
     ];
   }
   return [
     `music-import: source „${source}“, licence „${licence}“ — as docs/sound.md lists it.`,
-    `  Committed, the pack adds about ${mb(bytes)} to the repository for good, and again for`,
-    '  every piece changed later.',
+    '  It reaches the website once its two folders are committed and pushed; committed, it',
+    `  adds about ${mb(bytes)} to the repository for good, and again for every piece changed.`,
   ];
 }
 
