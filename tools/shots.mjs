@@ -19269,6 +19269,8 @@ async function lobbyStage() {
   await inGroup('screens', () => capturePauseMenuPhone(guest));
   const anna = { name: 'Anna', page: host, seen: hostSeen, traced: true };
   const ben = { name: 'Ben', page: guest, seen: guestSeen };
+  // The microphones first: with the machine open over his lobby Ben reaches nothing under it.
+  await inGroup('voice', () => micsOn([anna, ben]));
   const playing = await inGroup('screens', () => arcadeInLobby(ben).then(() => true));
   await startTheRun(anna, ben, lobbySound);
   if (playing === true) await inGroup('screens', () => arcadeClosedByStart(ben));
@@ -19506,11 +19508,34 @@ async function arcadeFlushTaps(ben) {
     await sleep(200);
   }
   await capture(ben.page, 'arcade-flush-phone.png');
+  await flushBackInReach(ben.page);
   const shots = await ben.page.evaluate(() => document.querySelector('.flush') !== null);
   const ready = ben.seen.view?.you?.ready === true;
   const lines = ben.seen.sent.length - sent;
   console.log(`arcade-flush-phone.png four taps on the field: ${lines} line(s) sent, Ben ${ready ? 'still ready' : 'not ready'}`);
   if (!shots || lines !== 0 || !ready) fail('arcade-flush-phone.png: a tap on the machine reached the lobby');
+}
+
+/**
+ * Ferret Flush's „← Zurück" on Ben's phone, upright and sideways: whole in the window and 44 px
+ * tall at least, so that a player can leave the machine by it; fails where it is not.
+ */
+async function flushBackInReach(page) {
+  const upright = page.viewportSize();
+  const back = page.locator('.flush-buttons button', { hasText: 'Zurück' });
+  const seen = [];
+  for (const size of [upright, { width: upright.height, height: upright.width }]) {
+    await page.setViewportSize(size);
+    await sleep(400);
+    const box = await back.boundingBox();
+    const whole = box !== null && box.x >= 0 && box.y >= 0 && box.height >= 44 &&
+      box.x + box.width <= size.width && box.y + box.height <= size.height;
+    seen.push(`${size.width}x${size.height} ${box === null ? 'none' : `${Math.round(box.height)} px`}${whole ? '' : ' !!'}`);
+    if (!whole) fail(`arcade-flush-phone.png: „Zurück" out of reach at ${size.width}x${size.height}`);
+  }
+  await page.setViewportSize(upright);
+  await sleep(400);
+  console.log(`arcade-flush-phone.png „Zurück" in reach: ${seen.join(', ')}`);
 }
 
 /** The run came up: the machine on Ben's page is closed, and the plant said why. */
@@ -19635,12 +19660,11 @@ async function lobbyAtSizes(host, guest) {
 }
 
 /**
- * Both microphones on (voice), the run started by the host once the guest says it is ready —
+ * The run started by the host once the guest says it is ready (the microphones are on before) —
  * its opening card waited for from before the start (intro-card.png, intro's) — and the menu's
  * sound gone with the start (screens'). Throws where the sockets show no running view.
  */
 async function startTheRun(anna, ben, lobbySound) {
-  await inGroup('voice', () => micsOn([anna, ben]));
   // The card stands 1.5 s at most: it is waited for from before the start, and shot as it comes.
   const opening = whenOn('intro', () => captureIntroCard(anna));
   await startRun(anna, ben);
