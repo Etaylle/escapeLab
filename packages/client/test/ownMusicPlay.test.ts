@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_SWELL_LU } from '../scripts/musicImport.js';
 import { precached } from '../src/sw/build.js';
@@ -33,11 +34,11 @@ const SONGS: PackFile = {
   unaligned: true,
   imported: { source: null, licence: null },
 };
-/** The same with no file for the tense stem: the score's own piece stands in its place. */
+/** The same with no file for the calm stem: the score's own piece stands in its place. */
 const TWO_SONGS: PackFile = {
   ...SONGS,
   id: 'two',
-  pieces: { ...foundPack('two').pieces, tense: SCORE_PACK.pieces.tense },
+  pieces: { ...foundPack('two').pieces, calm: SCORE_PACK.pieces.calm },
 };
 const ROUND_S = (ROUND.endMs - ROUND.fadeMs - ROUND.startMs) / 1000;
 const LEAD_S = ROUND.startMs / 1000;
@@ -259,21 +260,58 @@ describe('the stems of an unaligned pack', () => {
     expect(lastCurve(busOf(ctx, critical)).values.at(-1)).toBe(1);
   });
 
+  it('keep a curve a curve where the next change is between two stems on bars', async () => {
+    // The Feinwahl's calm a song, the rest the score's: calm to tense crosses on the curve, and
+    // tense to critical, both on bars, would go in straight lines — but not from mid-curve.
+    const { music, packs, ctx } = await started('nachtschicht');
+    packs.setMusicChoice({ pack: 'nachtschicht', pieces: { calm: 'songs' } });
+    music.setTension(tension());
+    await vi.advanceTimersByTimeAsync(0);
+    music.setTension(tension());
+    music.setTension(tension());
+    goOn(music, 30, TENSE);
+    const [tense] = decksOf('tense.mp3');
+    const bus = busOf(ctx, tense);
+    expect(lastCurve(bus).at).toBe(30);
+    const half = 30 + PREPARE_S + UNALIGNED_FADE_S / 2;
+    ctx.currentTime = half;
+    music.setTension(tension(CRITICAL));
+    const out = lastCurve(bus);
+    expect([out.at, out.values[0]]).toEqual([half, expect.closeTo(Math.sin(Math.PI / 4), 6)]);
+    expect(out.values.at(-1)).toBeCloseTo(0, 6);
+    // Nothing straight was laid on it after: its level never jumps to the line's 0.5.
+    const kinds = bus.gain.events.map((event) => event[0]);
+    expect(kinds.slice(kinds.lastIndexOf('curve'))).toEqual(['curve']);
+  });
+
   it('cross the score’s piece that stands in an empty place as they cross each other', async () => {
     const { music, packs, ctx } = await started('two');
-    expect(packs.chosenFor('tense')).toMatchObject({ key: 'two/tense', pack: 'two' });
-    expect(packs.chosenFor('tense').entry).toMatchObject({ file: 'tense.mp3', unaligned: true });
-    expect(packs.chosenFor('tense', { pack: 'nachtschicht', pieces: {} }).entry).not.toHaveProperty(
-      'unaligned',
-    );
+    expect(packs.chosenFor('calm')).toMatchObject({ key: 'two/calm', pack: 'two' });
+    expect(packs.chosenFor('calm').entry).toMatchObject({ file: 'calm.mp3', unaligned: true });
+    const score = { pack: 'nachtschicht', pieces: {} };
+    expect(packs.chosenFor('calm', score).entry).not.toHaveProperty('unaligned');
+    const [calm] = decksOf('calm.mp3');
+    expect(calm?.plays).toBe(1);
+    // The score's calm keeps bars at 90 bpm from 10.3: its next would be at 31.63.
+    expect(10.3 + 8 * barOf(90)).toBeCloseTo(31.633, 3);
     goOn(music, 30.1, TENSE);
-    const [tense] = decksOf('tense.mp3');
-    const into = lastCurve(busOf(ctx, tense));
+    const [tense] = decksOf('packs/two/tense.m4a');
+    const [into, out] = [lastCurve(busOf(ctx, tense)), lastCurve(busOf(ctx, calm))];
     expect([into.at, into.seconds]).toEqual([30.1, expect.closeTo(PREPARE_S + 3, 9)]);
-    // At once, though the score's piece keeps bars: the next bar of 90 bpm would be 31.63.
-    expect(barOf(90)).toBeCloseTo(2.667, 3);
+    expect([out.values[0], out.values.at(-1)]).toEqual([1, expect.closeTo(0, 6)]);
+    // The song comes with the change, on no bar.
     vi.advanceTimersByTime(PREPARE_S * 1000);
     expect(tense?.plays).toBe(1);
+    // And the score's piece is taken up where it stopped, as a song of the pack is.
+    ctx.currentTime = 30.1 + PREPARE_S + UNALIGNED_FADE_S + 0.01;
+    music.setTension(tension(TENSE));
+    vi.advanceTimersByTime(200);
+    vi.setSystemTime(Date.now() + 14_000);
+    ctx.currentTime = 50;
+    music.setTension(tension());
+    music.setTension(tension());
+    const [again] = decksOf('calm.mp3');
+    expect(again?.currentTime).toBeCloseTo(30.1 + PREPARE_S + UNALIGNED_FADE_S + 0.06 - 10.3, 6);
   });
 
   it('take over from the score at once when picked mid-run, not at a loop point', async () => {
@@ -346,12 +384,16 @@ describe('the pack that plays until a player picks', () => {
     expect(score.DEFAULT_CHOICE).toEqual({ pack: 'nachtschicht', pieces: {} });
   });
 
-  it('is the score as the repository names it', async () => {
-    vi.resetModules();
-    const { DEFAULT_NAMED } = await import('../src/world/packList.js');
-    const real = await import('../src/world/musicPacks.js');
-    expect(real.installedPacks().map((pack) => pack.id)).toContain(DEFAULT_NAMED);
-    expect(real.packById(real.DEFAULT_CHOICE.pack)?.imported?.source).not.toBeNull();
+  it('is, as the repository names it, a pack it ships that may be shipped', () => {
+    const read = (path: string): unknown =>
+      JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
+    const { pack } = read('../audio/packs.default.json') as { pack: string };
+    const named = read(`../audio/packs/${pack}/pack.json`) as PackFile;
+    expect(named.id).toBe(pack);
+    // An imported pack without its terms lies on one machine: it is no default for everyone.
+    if (named.imported !== undefined) expect(named.imported.source).not.toBeNull();
+    // What the tests themselves play until they pick is the score, whatever that file names.
+    expect(read('./packsDefault.json')).toEqual({ pack: 'nachtschicht' });
   });
 });
 
