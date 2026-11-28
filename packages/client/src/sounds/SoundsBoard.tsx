@@ -195,6 +195,12 @@ function packLoopFact(row: PackRow): string {
   return `Schleife ab ${seconds(startMs)} alle ${period}, Überblendung ${seconds(fadeMs)}`;
 }
 
+/** What the page calls the licences that are no licence's name: the score's, an imported piece's. */
+const LICENCE_SAID: Readonly<Record<string, string>> = {
+  own: 'eigene Partitur',
+  stated: 'eigenes Stück',
+};
+
 /**
  * What the page says of a piece of a pack, in one line: its length, its loudness before the gain
  * — a found piece's, as its pack.json keeps it — its gain, its licence and how it goes round.
@@ -203,7 +209,7 @@ export function packFactsOf(row: PackRow): string {
   const { piece, sound } = row;
   if (sound === null) return 'keine Aufnahme: wartet auf die Partitur';
   const loudness = isScore(piece) ? [] : [loudnessFact(piece.loudness)];
-  const licence = piece.licence === 'own' ? 'eigene Partitur' : piece.licence;
+  const licence = LICENCE_SAID[piece.licence] ?? piece.licence;
   const loop = packLoopFact(row);
   return [seconds(sound.ms), ...loudness, gainFact(sound.gain), licence, loop].join(' · ');
 }

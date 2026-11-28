@@ -70,10 +70,21 @@ export function foundPack(
   };
 }
 
+/** The pack the next `shipPacks` names as the default: the score, unless a test says another. */
+let defaultNamed = 'nachtschicht';
+
+/** Names `id` as the default pack of the packs shipped next (audio/packs.default.json). */
+export function nameDefault(id: string): void {
+  defaultNamed = id;
+}
+
 /**
  * Ships `packs` in place of the game's to the modules imported after it (vi.resetModules first):
  * the score's own pack, and those of the test.
  */
 export function shipPacks(...packs: PackFile[]): void {
-  vi.doMock('../src/world/packList.js', () => ({ PACK_FILES: [SCORE_PACK, ...packs] }));
+  vi.doMock('../src/world/packList.js', () => ({
+    PACK_FILES: [SCORE_PACK, ...packs],
+    DEFAULT_NAMED: defaultNamed,
+  }));
 }

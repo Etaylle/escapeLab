@@ -6,8 +6,10 @@
  * lasts, the gain that brings it to the score's loudness, where its sound starts and how it loops —
  * or a piece of the game's own score, played as the music's manifest lists it (scripts/sfx.ts).
  * Every piece carries its credit: its title, its author, the page it came from, its licence and the
- * attribution as that licence wants it. Pure data and its rules: nothing here is imported, so that
- * the script, which runs on Node's own TypeScript, loads it as it is.
+ * attribution as that licence wants it. A pack the owner imported from pieces of their own
+ * (scripts/musicImport.ts) says so (`imported`), and that its stems are songs of their own keys and
+ * tempi (`unaligned`). Pure data and its rules: nothing here is imported, so that the scripts, which
+ * run on Node's own TypeScript, load it as it is.
  */
 
 /** The places a pack fills, by the music's ids for them (samples.ts MUSIC_IDS, the score's). */
@@ -86,13 +88,15 @@ export const ONCE_SECONDS: readonly [number, number] = [30, 45];
 
 /**
  * Who made a piece and on what terms: its title, its author, the page it came from, its licence —
- * `own` for the game's own score — and the attribution as that licence wants it, ready to show.
+ * `own` for the game's own score, `stated` for a piece of an imported pack, whose pack says where
+ * it comes from and on what terms (`Imported`) — and the attribution as that licence wants it,
+ * ready to show.
  */
 export interface Credit {
   readonly title: string;
   readonly author: string;
   readonly source: string;
-  readonly licence: Licence | 'own';
+  readonly licence: Licence | 'own' | 'stated';
   readonly attribution: string;
 }
 
@@ -123,13 +127,32 @@ export type PackPiece = FoundPiece | ScorePiece;
 /** Whether `piece` is one of the score's, which the music's manifest lists. */
 export const isScore = (piece: PackPiece): piece is ScorePiece => 'score' in piece;
 
-/** A music pack: its id, its name in the world's voice, its composers, a piece for every place. */
+/**
+ * What an imported pack says of itself (scripts/musicImport.ts): where its pieces come from and
+ * on what terms, in the owner's words — both null for a pack imported without them, which plays on
+ * the owner's machine alone and is never committed.
+ */
+export interface Imported {
+  readonly source: string | null;
+  readonly licence: string | null;
+}
+
+/**
+ * A music pack: its id, its name — a found pack's in the world's voice, an imported one's as its
+ * owner named it — its composers, a piece for every place. `unaligned` where its stems share no
+ * key, tempo or bars: whole songs, which cross at once and go on where they stopped (music.ts).
+ */
 export interface PackFile {
   readonly id: string;
   readonly title: string;
   readonly composers: readonly string[];
   readonly pieces: Readonly<Record<Slot, PackPiece>>;
+  readonly unaligned?: true;
+  readonly imported?: Imported;
 }
+
+/** Whether `pack` was imported from the owner's own pieces, not found and built from a plan. */
+export const isImported = (pack: PackFile): boolean => pack.imported !== undefined;
 
 /** The pack the game plays until the player picks another: the game's own score. */
 export const DEFAULT_PACK = 'nachtschicht';
