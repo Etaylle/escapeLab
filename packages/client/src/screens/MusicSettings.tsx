@@ -8,7 +8,7 @@ import {
   type MusicChoice,
 } from '../world/musicPacks.js';
 import { previewing, subscribePreview, togglePreview } from '../world/musicPreview.js';
-import { SLOTS, type PackFile, type Slot } from '../world/packFile.js';
+import { SLOT_NAMES, SLOTS, type PackFile, type Slot } from '../world/packFile.js';
 import { musicListed } from '../world/samples.js';
 import { Icon } from './Icon.js';
 import { linked } from './linked.js';
@@ -16,7 +16,8 @@ import { linked } from './linked.js';
 /**
  * „Musik" in the settings' „Ton" (Settings.tsx, docs/sound.md „Musikpakete"): the music packs
  * the game ships, the one in force lit — another chosen plays at once where the menu plays, in the
- * lobby on the next bar, in a run at the stems' next loop point (world/musicPacks.ts); „Feinwahl",
+ * lobby on the next bar, in a run at the stems' next loop point, or at once where it or the one
+ * playing is a pack of the owner's own songs (world/musicPacks.ts, music.ts); „Feinwahl",
  * for each place of the music the piece of any pack, the pack's own unless another is picked; a
  * ▶ beside each piece plays it here, the music under it pulled down, until it ends, another is
  * played, its ▶ is pressed again or the settings close (world/musicPreview.ts) — none beside a
@@ -25,18 +26,6 @@ import { linked } from './linked.js';
  * awaits its render is named in another's, or is the game's own. The choice is kept on this device
  * (settings.ts `music`) and the tab's „Zurücksetzen" puts it back.
  */
-
-/** What each place of the music is called here. */
-export const SLOT_NAMES: Readonly<Record<Slot, string>> = {
-  'menu-theme': 'Hauptmenü',
-  lobby: 'Lobby',
-  title: 'Eröffnung',
-  calm: 'Einsatz · ruhig',
-  tense: 'Einsatz · Druck',
-  critical: 'Letzte Minute',
-  'end-won': 'Geschafft',
-  'end-lost': 'Gescheitert',
-};
 
 /** The music with the pack `pack` chosen: the pieces picked kept, but those of that very pack. */
 export function withPack(choice: MusicChoice, pack: string): MusicChoice {
@@ -201,7 +190,7 @@ export function MusicSettings() {
       <PackPicker packs={packs} chosen={music} />
       <p className="music-note">
         Ein anderes Paket setzt im Hauptmenü sofort ein, in der Lobby zum nächsten Takt, im
-        Einsatz an der nächsten Schleife.
+        Einsatz an der nächsten Schleife. Eigene Stücke setzen auch im Einsatz sofort ein.
       </p>
       <button
         type="button"

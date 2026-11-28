@@ -17748,23 +17748,34 @@ async function captureRestart() {
   }
 }
 
-/** The pack the game plays until another is picked: the game's own score (client packFile.ts). */
-const SCORE_PACK = 'nachtschicht';
+/** A file of the client's audio/ folder read as JSON; null where it is not there. */
+function audioJson(name) {
+  const path = fileURLToPath(new URL(`../packages/client/audio/${name}`, import.meta.url));
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
+}
+
+/**
+ * The pack the game plays until another is picked, as its pack.json has it: the one
+ * audio/packs.default.json names where the game ships it — an import of the owner's own music
+ * made the default (client scripts/musicImport.ts `--default`) — else the game's own score
+ * (client musicPacks.ts DEFAULT_CHOICE).
+ */
+const DEFAULT_MUSIC =
+  audioJson(`packs/${audioJson('packs.default.json')?.pack}/pack.json`) ??
+  audioJson('packs/nachtschicht/pack.json');
+const DEFAULT_PACK = DEFAULT_MUSIC.id;
+
+/**
+ * How many places of the music the default pack plays a piece in, the music's manifest being
+ * `list`: a piece of its own always, a piece of the score where the manifest has its recording.
+ */
+const defaultPlaying = (list) =>
+  Object.values(DEFAULT_MUSIC.pieces).filter(
+    (piece) => piece.score === undefined || list[piece.score] !== undefined,
+  ).length;
 
 /** How far the music has to stand under a piece played for the ear: its 24 dB, 4 dB to spare. */
 const PREVIEW_DUCKED = 10 ** (-20 / 20);
-
-/** The places of the music a pack fills, by the music's ids for them (client packFile.ts). */
-const MUSIC_PLACES = [
-  'menu-theme',
-  'lobby',
-  'title',
-  'calm',
-  'tense',
-  'critical',
-  'end-won',
-  'end-lost',
-];
 
 /** In the page: the packs „Musik" lists, in their order — each one's id, and whether it is lit. */
 const packsListed = () =>
@@ -17814,8 +17825,9 @@ async function wakeMenuSound(page, heard) {
 
 /**
  * settings-music.png: the settings opened on „Ton" over the menu, scrolled to „Musik" — the packs
- * shipped, the score's lit, the Feinwahl's button and the Nennungen of the score's pieces in play:
- * those the music's manifest (`list`) has a recording of. Returns the packs listed (`packsListed`)
+ * shipped, the default's lit (the score's, unless the owner made another the default), the
+ * Feinwahl's button and the Nennungen of its pieces in play: its own, and those of the score the
+ * music's manifest (`list`) has a recording of. Returns the packs listed (`packsListed`)
  * and what was wrong.
  */
 async function musicBlockShot(page, list) {
@@ -17833,18 +17845,18 @@ async function musicBlockShot(page, list) {
     `settings-music.png ${packs.length} packs (${packs.map((pack) => pack.id).join(', ')}), ` +
       `${lit || '!! none'} lit; ${credits} Nennungen`,
   );
-  const playing = MUSIC_PLACES.filter((place) => list[place] !== undefined).length;
+  const playing = defaultPlaying(list);
   const wrong = wrongOf([
     [packs.length < 2, `${packs.length} packs listed`],
-    [lit !== SCORE_PACK, `${lit || 'none'} lit, not the score`],
+    [lit !== DEFAULT_PACK, `${lit || 'none'} lit, not the default ${DEFAULT_PACK}`],
     [credits !== playing, `${credits} Nennungen, not the ${playing} pieces in play`],
   ]);
   return { packs, wrong };
 }
 
 /**
- * Another pack than the score pressed in „Musik": its theme has to sound on the menu within
- * SOUND_WITHIN_MS — at once, crossing the score's — and its button has to be lit. Returns the pack
+ * Another pack than the default pressed in „Musik": its theme has to sound on the menu within
+ * SOUND_WITHIN_MS — at once, crossing the default's — and its button has to be lit. Returns the pack
  * pressed and what was wrong.
  */
 async function packSwitch(page, packs) {
@@ -17963,22 +17975,22 @@ async function musicKept(page, picked) {
 }
 
 /**
- * „Zurücksetzen" in „Ton" has to light the score again and bring its theme back where the music's
- * manifest has it (`listed`); Esc closes the settings. What was wrong.
+ * „Zurücksetzen" in „Ton" has to light the default pack again and bring its theme back where it
+ * has one to play (`listed`); Esc closes the settings. What was wrong.
  */
 async function musicReset(page, listed) {
   if (!(await settled(openSettings(page, 'ton')))) {
     return ['the gear opened no settings after the reload'];
   }
   await page.locator('.settings-reset').click();
-  const back = await menuSoundOnce(page, (probe) => !listed || probe.pack === SCORE_PACK);
+  const back = await menuSoundOnce(page, (probe) => !listed || probe.pack === DEFAULT_PACK);
   const lit = litOf(await page.evaluate(packsListed));
   const closed = await closeSettings(page);
   const playing = back.pack ?? 'nothing';
   console.log(`music reset        „Zurücksetzen": ${lit || '!! none'} lit, ${playing} playing`);
   return wrongOf([
-    [lit !== SCORE_PACK, `„Zurücksetzen" lit ${lit || 'none'}`],
-    [listed && playing !== SCORE_PACK, `„Zurücksetzen" left ${playing} playing`],
+    [lit !== DEFAULT_PACK, `„Zurücksetzen" lit ${lit || 'none'}`],
+    [listed && playing !== DEFAULT_PACK, `„Zurücksetzen" left ${playing} playing`],
     [!closed, 'Esc left the settings open'],
   ]);
 }
@@ -17991,7 +18003,8 @@ async function musicReset(page, listed) {
  * at once (`packSwitch`); a ▶ in the Feinwahl plays its piece over the
  * music pulled down (`previewDucks`); on a phone held sideways the block fits (`musicOnPhone`); Esc
  * stops the piece with the settings (`previewStops`); the pack picked plays again after a reload
- * (`musicKept`), and „Zurücksetzen" brings the score back (`musicReset`). The run fails where any
+ * (`musicKept`), and „Zurücksetzen" brings the default back (`musicReset`) — the score, unless the
+ * owner made a pack of their own the default (`DEFAULT_PACK`). The run fails where any
  * of it is not so.
  */
 async function captureMusicPacks() {
@@ -18007,10 +18020,11 @@ async function captureMusicPacks() {
     await page.goto(traced(BASE));
     await page.locator('.menu-item').first().waitFor({ timeout: 10_000 });
     const list = await musicListOf(page);
-    const listed = list['menu-theme'] !== undefined;
+    const theme = DEFAULT_MUSIC.pieces['menu-theme'];
+    const listed = theme.score === undefined || list[theme.score] !== undefined;
     const first = await wakeMenuSound(page, (probe) => !listed || probe.theme);
     const wrong = wrongOf([
-      [listed && first.pack !== SCORE_PACK, `the menu began with ${first.pack ?? 'nothing'}`],
+      [listed && first.pack !== DEFAULT_PACK, `the menu began with ${first.pack ?? 'nothing'}`],
     ]);
     const shot = await musicBlockShot(page, list);
     wrong.push(...shot.wrong);

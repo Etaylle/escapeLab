@@ -11,7 +11,8 @@
     "voice": "node --env-file-if-exists=../../.env.local scripts/voice.ts",
     "intro-cue": "node --env-file-if-exists=../../.env.local scripts/introCue.ts",
     "sfx": "node --env-file-if-exists=../../.env.local scripts/sfx.ts",
-    "packs": "node scripts/packs.ts"
+    "packs": "node scripts/packs.ts",
+    "music-import": "node scripts/musicImport.ts"
   },
   "dependencies": {
     "@escapelab/core": "workspace:*",

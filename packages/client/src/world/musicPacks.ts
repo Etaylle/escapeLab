@@ -9,7 +9,7 @@ import {
   type PackPiece,
   type Slot,
 } from './packFile.js';
-import { PACK_FILES } from './packList.js';
+import { DEFAULT_NAMED, PACK_FILES } from './packList.js';
 import { MUSIC_BASE, musicEntry, type MusicId, type SampleEntry } from './samples.js';
 
 /**
@@ -30,18 +30,18 @@ export interface MusicChoice {
   readonly pieces: Readonly<Partial<Record<Slot, string>>>;
 }
 
-/** The game's own score, nothing picked besides. */
-export const DEFAULT_CHOICE: MusicChoice = { pack: DEFAULT_PACK, pieces: {} };
-
 /**
  * A piece as the music plays it: its file under public/music/, how long it lasts and where its
  * sound starts, ms, the gain that brings it to the score's loudness, whether it goes round — on
- * bars (`bpm`, `bars`) or by a crossfade — as the music's manifest lists a recording.
+ * bars (`bpm`, `bars`) or by a crossfade — as the music's manifest lists a recording; and whether
+ * its pack's stems are songs of their own (`unaligned`, packFile.ts), which a run's music crosses
+ * at once and takes up again where they stopped (music.ts).
  */
 export type MusicPiece = Pick<SampleEntry, 'file' | 'ms' | 'gain' | 'startMs' | 'loop'> & {
   readonly bpm?: number;
   readonly bars?: number;
   readonly crossfade?: Crossfade;
+  readonly unaligned?: true;
 };
 
 /**
@@ -62,6 +62,16 @@ const PACKS: readonly PackFile[] = [...PACK_FILES].sort(
     Number(b.id === DEFAULT_PACK) - Number(a.id === DEFAULT_PACK) ||
     a.title.localeCompare(b.title, 'de'),
 );
+
+/**
+ * What plays until the player picks: the pack audio/packs.default.json names — the owner's import
+ * made the default (scripts/musicImport.ts `--default`) — where the game ships it, else the game's
+ * own score; nothing picked besides.
+ */
+export const DEFAULT_CHOICE: MusicChoice = {
+  pack: PACKS.some((pack) => pack.id === DEFAULT_NAMED) ? DEFAULT_NAMED : DEFAULT_PACK,
+  pieces: {},
+};
 
 /** Every pack shipped: the game's own score first, then by title. */
 export function installedPacks(): readonly PackFile[] {
@@ -129,10 +139,13 @@ function foundEntry(pack: string, piece: FoundPiece): MusicPiece {
 /**
  * How `piece` of the pack `pack` plays: a found piece as its pack.json has it, a piece of the
  * score as the music's manifest lists it — null while that is not here, or the piece awaits its
- * render.
+ * render — and unaligned where its pack is: also the score's piece standing in a place an imported
+ * pack left empty, which crosses with that pack's songs as they do.
  */
 export function entryOf(pack: string, piece: PackPiece): MusicPiece | null {
-  return isScore(piece) ? musicEntry(piece.score as MusicId) : foundEntry(pack, piece);
+  const entry = isScore(piece) ? musicEntry(piece.score as MusicId) : foundEntry(pack, piece);
+  if (entry === null || packById(pack)?.unaligned !== true) return entry;
+  return { ...entry, unaligned: true };
 }
 
 /**

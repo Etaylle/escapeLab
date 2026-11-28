@@ -128,7 +128,10 @@ daneben stehen in den Einstellungen („Ton" → „Musik") vier Musikpakete mit
 CC BY oder CC0 — İlker Yalçıner; Sergey Cheremisinov mit Lee Rosevere und Rafael Krux; Kevin
 MacLeod; Alexandr Zhelanov —, als Ganzes oder je Platz in der „Feinwahl" zu wählen, jedes Stück dort
 vorzuhören, darunter die Nennungen, die ihre Lizenzen verlangen (`docs/sound.md`, Abschnitte
-„Musikpakete“ und „Lizenz“). **Startseite:** Ein Hauptmenü wie in einem Spiel, über dem nächtlichen
+„Musikpakete“ und „Lizenz“). Eigene Stücke werden ein weiteres Paket: nach Platz benannt
+(`calm.mp3`, `tense.mp3`, `critical.mp3` …) in `packages/client/music-in/<Name>/` legen, dann
+`pnpm --filter @escapelab/client music-import <Name>` (`docs/sound.md`, „Eigene Musik“).
+**Startseite:** Ein Hauptmenü wie in einem Spiel, über dem nächtlichen
 Labor der gewählten Mission, das langsam vorbeizieht; rechts steht die eigene Figur mit der
 Handlampe, deren Kegel das Labor erhellt. Jeder Menüpunkt hat in Blackouts Labor einen eigenen Raum,
 zu dem die Kamera beim Darüberfahren langsam schwenkt (`docs/art-bible.md`, „The menu's places"):

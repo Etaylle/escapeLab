@@ -1,10 +1,22 @@
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import { serviceWorker } from './src/sw/build.js';
 
 export default defineConfig({
   // The service worker comes out of `vite build` only: dist/sw.js beside the page.
   plugins: [react(), serviceWorker()],
+  test: {
+    // The tests play the game's own score until they pick: the pack the owner made the default
+    // (audio/packs.default.json, scripts/musicImport.ts `--default`) is data, and no test's
+    // business — but test/ownMusicPlay.test.ts, which reads that file from the disk.
+    alias: [
+      {
+        find: /^.*\/audio\/packs\.default\.json$/,
+        replacement: fileURLToPath(new URL('./test/packsDefault.json', import.meta.url)),
+      },
+    ],
+  },
   build: {
     rollupOptions: {
       output: {
