@@ -7,7 +7,14 @@ import { moduleFor, puzzleDefSchema, type PuzzleDef } from './puzzles/index.js';
 import { RELAY_MAX_PLAYERS } from './puzzles/relay.js';
 import { personOf } from './cast.js';
 import { lineSchema } from './radio.js';
-import { drawInWords, everyDraw, poolsOf, stationCount, stationsIn } from './rotation.js';
+import {
+  drawInWords,
+  everyDraw,
+  namesStation,
+  poolsOf,
+  stationCount,
+  stationsIn,
+} from './rotation.js';
 import {
   canGather,
   canStandAt,
@@ -1034,7 +1041,8 @@ function checkDraw(
  * One crew through the stations in mission order: each can be reached — by
  * the whole crew together where everyone presses, by two players at once
  * where it has two consoles, and by one player while another reads its
- * rules where it has one — every spot of a manual object can be reached
+ * rules where it has one — every part it waits for can be carried in by then
+ * (`checkParts`), every spot of a manual object can be reached
  * once the first puzzle it covers is open (a cabinet's with its key in
  * hand), and the sign before the first rule that reads it.
  */
@@ -1050,13 +1058,19 @@ function walkStations(check: MapCheck, crew: Spot[], stations: PuzzleDef[]): voi
       when: 'once the puzzles before it are solved',
     };
     checkStation(check, stage, puzzle);
+    checkParts(check, stage, puzzle);
     for (const manual of check.map.manuals.filter((m) => firstNeed(m) === puzzle.id)) {
       checkSource(check, stage.reach, manual, puzzle.id);
     }
-    solved.add(puzzle.id);
-    if (puzzle.pool !== undefined) {
-      solved.add(puzzle.pool); // a door naming the pool opens with whichever station was drawn
-    }
+    markSolved(solved, puzzle);
+  }
+}
+
+/** `puzzle` solved: a door naming its pool opens with whichever of its stations was drawn. */
+function markSolved(solved: Set<string>, puzzle: PuzzleDef): void {
+  solved.add(puzzle.id);
+  if (puzzle.pool !== undefined) {
+    solved.add(puzzle.pool);
   }
 }
 
@@ -1065,21 +1079,96 @@ function walkStations(check: MapCheck, crew: Spot[], stations: PuzzleDef[]): voi
  * work with nothing solved yet — reached as in a chain (by the whole crew together, by two
  * players at once at its two consoles, by one player while another reads its rules), every
  * spot of every manual object reachable, a cabinet's with its key in hand, and the sign before
- * any rule reads it. A door that only a solve opens counts as shut.
+ * any rule reads it. A door that only a solve opens counts as shut. The one station that need
+ * not work first is one that waits for a part: it is proven after the others (`walkWaiting`),
+ * so a part may lie behind a door another station's solve opens — given out by that solve.
  */
 function walkFree(check: MapCheck, crew: Spot[], stations: PuzzleDef[]): void {
-  const solved = new Set<string>();
+  const nothing = new Set<string>();
   const stage: Stage = {
     crew,
-    solved,
-    reach: reachability(check.map, crew, solved),
+    solved: nothing,
+    reach: reachability(check.map, crew, nothing),
     when: 'with nothing solved yet, as any station may come first',
   };
-  for (const puzzle of stations) {
+  const waiting = stations.filter((puzzle) => partsFor(check.map, puzzle).length > 0);
+  const first = stations.filter((puzzle) => !waiting.includes(puzzle));
+  for (const puzzle of first) {
     checkStation(check, stage, puzzle);
   }
   for (const manual of check.map.manuals) {
     checkSource(check, stage.reach, manual, manual.puzzleIds[0] ?? manual.id);
+  }
+  const solved = new Set<string>();
+  first.forEach((puzzle) => markSolved(solved, puzzle));
+  walkWaiting(check, crew, solved, waiting);
+}
+
+/**
+ * The stations of a free-order mission that wait for a part, with `solved` done: each is taken
+ * as soon as its parts can be carried in and it can be worked, and its solve may open the way
+ * to the next one's — round after round, until every one is taken or none of the rest can be.
+ * Those report what holds them up.
+ */
+function walkWaiting(
+  check: MapCheck,
+  crew: Spot[],
+  solved: Set<string>,
+  waiting: PuzzleDef[],
+): void {
+  let left = waiting;
+  while (left.length > 0) {
+    const stage: Stage = {
+      crew,
+      solved,
+      reach: reachability(check.map, crew, solved),
+      when: 'once every station that can be solved before it is',
+    };
+    const stuck = new Map<PuzzleDef, string[]>();
+    for (const puzzle of left) {
+      const issues: string[] = [];
+      const quiet = { ...check, issue: (message: string) => issues.push(message) };
+      checkStation(quiet, stage, puzzle);
+      checkParts(quiet, stage, puzzle);
+      if (issues.length > 0) {
+        stuck.set(puzzle, issues);
+      }
+    }
+    if (stuck.size === left.length) {
+      [...stuck.values()].flat().forEach(check.issue);
+      return;
+    }
+    left.filter((puzzle) => !stuck.has(puzzle)).forEach((puzzle) => markSolved(solved, puzzle));
+    left = left.filter((puzzle) => stuck.has(puzzle));
+  }
+}
+
+type PartDef = MapDef['items'][number];
+
+/** The parts the station of `puzzle` waits for (`requiredFor`); a cabinet's key is none. */
+function partsFor(map: MapDef, puzzle: PuzzleDef): PartDef[] {
+  return map.items.filter(
+    (item) => item.deliverTo !== undefined && namesStation(item.requiredFor, puzzle),
+  );
+}
+
+/**
+ * Every part the station of `puzzle` waits for can be carried in at the `stage` it is open at:
+ * somebody reaches both the tile it lies on and its drop-off — the others holding plates for
+ * them, as in `reachability`; a door only a later solve opens keeps it out.
+ */
+function checkParts({ map, issue }: MapCheck, { reach, when }: Stage, puzzle: PuzzleDef): void {
+  for (const item of partsFor(map, puzzle)) {
+    const to = item.deliverTo;
+    const carried =
+      to !== undefined &&
+      reach.some((tiles) => tiles.has(tileKey(item.x, item.y)) && canStandAt(tiles, to));
+    if (to !== undefined && !carried) {
+      issue(
+        `map: nobody can carry "${item.id}" from ${item.x},${item.y} to its drop-off at ` +
+          `${to.x},${to.y} ${when} — station "${puzzle.id}" waits for it`,
+      );
+    }
   }
 }
 
