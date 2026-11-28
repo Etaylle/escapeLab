@@ -2162,6 +2162,18 @@ its line as the record of where it came from. Three things to know:
   Panchout, whose pack waits, forbids reselling his music and training AI on it; neither limits a
   game that credits them, and no other composer here adds terms.
 
+**Imported packs.** A pack the owner imported from pieces of their own (Eigene Musik, above) ships
+only where its pack.json says where the pieces come from and on what terms; the import writes this
+table from every such pack, and a pack without the two stays on the owner's machine. The terms are
+the owner's statement — for generated music, the generator's terms under the plan the pieces were
+made on — and nobody else's reading of them.
+
+<!-- imported-packs:start (written by scripts/musicImport.ts) -->
+| Pack | Name | Places it fills | Source | Licence, as its owner states it |
+| --- | --- | --- | --- | --- |
+| — | no imported pack is committed | | | |
+<!-- imported-packs:end -->
+
 **Made as the game plays.** The radio's chain and the static under its voice, the rooms' answers
 (their impulse responses, `reverb.ts`), the meter's hum, the colour game's tones and the
 Funkfeuer's key and hiss are synthesised

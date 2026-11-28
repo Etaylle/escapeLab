@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { offVoice, WORLD } from '../../core/test/voice.js';
+import { MAX_PIECE_S, MIN_LOOP_S, OWN_AUTHOR, OWN_PACK_CAP } from '../scripts/musicImport.js';
 import { PACK_CAP } from '../scripts/packs.js';
 import {
   chosenFor,
@@ -17,6 +18,7 @@ import {
   crossfadePeriod,
   DEFAULT_PACK,
   EDITED,
+  isImported,
   isScore,
   LICENCE_DEEDS,
   LICENCES,
@@ -34,16 +36,22 @@ import { MUSIC_IDS } from '../src/world/samples.js';
  * The music packs the game ships (audio/packs/<id>/pack.json, public/music/packs/<id>/): each
  * fills every place of the music, credits every piece as its licence wants it, names itself in
  * the world's voice, keeps its files within its cap, loops by the rules, meets the score's
- * loudness; and the choice of them as the game resolves it (world/musicPacks.ts).
+ * loudness; and the choice of them as the game resolves it (world/musicPacks.ts). A pack the owner
+ * imported from pieces of their own (scripts/musicImport.ts) is held to the import's rules instead
+ * — whole songs break a found pack's lengths and its cap — wherever one lies in this checkout: one
+ * without a source and a licence lies on its owner's machine alone, so on any other this finds
+ * none, and test/musicImport.test.ts is what holds the import to them.
  */
 
 const PACKS_DIR = new URL('../public/music/packs/', import.meta.url).pathname;
 /** What the encoder may add to a piece's length, ms: the plan's spans are whole. */
 const ENCODED_MS = 50;
 
-/** Every pack shipped, the game's own first. */
-const packs = installedPacks();
+/** Every pack shipped but those the owner imported, the game's own first. */
+const packs = installedPacks().filter((pack) => !isImported(pack));
 const found = packs.filter((pack) => pack.id !== DEFAULT_PACK);
+/** The packs the owner imported, as far as this checkout holds any. */
+const imported = installedPacks().filter(isImported);
 
 /** Every found piece of `pack`, with its place. */
 const piecesOf = (pack: PackFile): [Slot, FoundPiece][] =>
@@ -146,6 +154,66 @@ describe('the packs shipped', () => {
         const played = piece.loudness + 20 * Math.log10(piece.gain);
         expect(played, `${pack.id}/${slot}`).toBeCloseTo(-19, 1);
         expect(20 * Math.log10(piece.gain), `${pack.id}/${slot}`).toBeLessThanOrEqual(20);
+      }
+    }
+  });
+});
+
+describe('the packs imported', () => {
+  it('say that their stems are songs, and credit each piece by the pack’s own terms', () => {
+    for (const pack of imported) {
+      expect([pack.unaligned, pack.composers], pack.id).toEqual([true, [OWN_AUTHOR]]);
+      const { source, licence } = pack.imported ?? { source: null, licence: null };
+      expect(source === null, pack.id).toBe(licence === null);
+      for (const [slot, piece] of piecesOf(pack)) {
+        expect([piece.licence, piece.author], `${pack.id}/${slot}`).toEqual(['stated', OWN_AUTHOR]);
+        const terms = source ?? 'nur auf diesem Gerät eingebaut';
+        for (const part of [`„${slot}“`, pack.title, terms, licence ?? '', EDITED]) {
+          expect(piece.attribution, `${pack.id}/${slot}`).toContain(part);
+        }
+      }
+    }
+  });
+
+  it('fill a place with a piece of their own or the score’s, the files within their own cap', () => {
+    for (const pack of imported) {
+      const dir = `${PACKS_DIR}${pack.id}/`;
+      expect(Object.keys(pack.pieces).sort(), pack.id).toEqual([...SLOTS].sort());
+      const own = piecesOf(pack);
+      expect(own.length, pack.id).toBeGreaterThan(0);
+      for (const slot of SLOTS) {
+        const piece = pack.pieces[slot];
+        if (isScore(piece)) expect(piece, `${pack.id}/${slot}`).toMatchObject({ score: slot });
+      }
+      const named = own.map(([, piece]) => piece.file);
+      expect(named, pack.id).toEqual(own.map(([slot]) => `${slot}.m4a`));
+      // A pack without its terms keeps itself out of every commit; one with them has no guard.
+      const guard = pack.imported?.source == null ? ['.gitignore'] : [];
+      expect(readdirSync(dir).sort(), pack.id).toEqual([...guard, ...named].sort());
+      const packJson = new URL(`../audio/packs/${pack.id}/.gitignore`, import.meta.url).pathname;
+      expect(existsSync(packJson), pack.id).toBe(guard.length === 1);
+      const bytes = named.reduce((sum, file) => sum + statSync(`${dir}${file}`).size, 0);
+      expect(bytes, pack.id).toBeLessThanOrEqual(OWN_PACK_CAP);
+    }
+    expect(OWN_PACK_CAP).toBeGreaterThan(PACK_CAP);
+  });
+
+  it('loop whole songs by a crossfade, play the rest once, and meet the score’s loudness', () => {
+    for (const pack of imported) {
+      for (const [slot, piece] of piecesOf(pack)) {
+        const where = `${pack.id}/${slot}`;
+        expect(piece.ms, where).toBeLessThanOrEqual(MAX_PIECE_S * 1000 + ENCODED_MS);
+        expect(piece.loudness + 20 * Math.log10(piece.gain), where).toBeCloseTo(-19, 1);
+        expect(20 * Math.log10(piece.gain), where).toBeLessThanOrEqual(20);
+        const loop = piece.loop;
+        if (playedOnce(slot)) {
+          expect(loop, where).toBeNull();
+          continue;
+        }
+        expect(loop !== null && 'crossfade' in loop, where).toBe(true);
+        if (loop === null || !('crossfade' in loop)) continue;
+        expect(crossfadeFlaws(loop.crossfade, piece.ms), where).toEqual([]);
+        expect(crossfadePeriod(loop.crossfade), where).toBeGreaterThanOrEqual(MIN_LOOP_S);
       }
     }
   });

@@ -13,6 +13,9 @@ missions/custom/
 # The music's takes (scripts/sfx.ts --candidates) and the voices' samples (scripts/voice.ts
 # --design, takes/voices/): they wait here for the ear, never shipped.
 packages/client/takes/
+# The owner's own pieces of music, dropped here to be imported as a pack (scripts/musicImport.ts,
+# docs/sound.md „Eigene Musik"): the sources never ship, only what the import makes of them.
+packages/client/music-in/
 
 # local secrets (ElevenLabs key)
 .env.local
