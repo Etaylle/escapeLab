@@ -2129,8 +2129,11 @@ own packs has is refused.
 
 Every problem of a run is said at once — the pieces are heard also where the name or the terms
 are wrong — the exit code is 1 and nothing is changed; `--dry-run`
-says the same and each piece's length, level, loop and size, and changes nothing either. The pack
-is built whole or not at all: its pieces are encoded as parts and moved in together.
+says the same and each piece's length, level, loop and size, and changes nothing either. Nothing
+of a pack changes before every piece of it is built: the pieces are encoded as parts, then moved in
+one after the other, pack.json last (a run killed in that last moment leaves files newer than
+pack.json, which the next run sets right). Two folders whose names come to one id („Mein Pack",
+„mein-pack") are refused, for one would overwrite the other.
 
 **Where a loop's fade starts.** A song is no loop: its end has no twin of its start, so no seam is
 sought (`seam.ts` is for found music cut to 60–120 s). The start simply comes in under the end.

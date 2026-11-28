@@ -28,7 +28,9 @@
  *
  * A piece whose source, settings and code are what its file was made from (its `build` hash) is
  * kept as it is, so a second run writes nothing; a file taken out of the folder takes its place
- * out of the pack. The pack is built whole or not at all: parts first, moved in together.
+ * out of the pack. Nothing of a pack changes before every piece of it is built: the pieces are
+ * encoded as parts, then moved in one after the other and pack.json written last — a run killed
+ * within that last moment leaves files newer than pack.json, which the next run sets right.
  *
  * Without a source and a licence the pack is for this machine alone: a .gitignore in both of its
  * folders — written before the first byte lands in them, lifted last and only for a pack with its
@@ -1082,6 +1084,16 @@ function committedProblems({ named, out, bench }: Job): string[] {
   ];
 }
 
+/** What is wrong where another folder under music-in/ comes to the same id as `folder`'s. */
+function twinProblems(folder: string, id: string, drop: string): string[] {
+  const twins = foldersIn(drop).filter((other) => other !== folder && idOf(other) === id);
+  if (id === '' || twins.length === 0) return [];
+  return [
+    `the folders „${folder}“ and „${twins.join('“, „')}“ both make the pack ${id}, and one ` +
+      'would overwrite the other: rename one of them',
+  ];
+}
+
 /** What a run reads before it writes: the pack, its folder's pieces, and every problem. */
 interface Survey {
   readonly job: Job;
@@ -1111,6 +1123,7 @@ function survey(options: Options, bench: Bench): Survey {
   const problems = [
     ...read.problems,
     ...named.problems,
+    ...twinProblems(folder, named.id, places.drop),
     ...committedProblems(job),
     ...docProblems(places.doc),
     ...(bytes > OWN_PACK_CAP ? [cap] : []),

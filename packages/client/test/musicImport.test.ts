@@ -225,6 +225,22 @@ describe('the command line', () => {
     expect(folderOf('tag', places.drop)).toBe('tag');
   });
 
+  it('refuses two folders that come to one id: one would overwrite the other', () => {
+    const places = placesIn();
+    drop(places, 'Mein Pack', STEMS);
+    drop(places, 'mein-pack', STEMS);
+    runWith(options('Mein Pack'), benchOf(places));
+    expect(said.filter((line) => line.includes('problem: '))).toEqual([
+      '  problem: the folders „Mein Pack“ and „mein-pack“ both make the pack mein-pack, and one ' +
+        'would overwrite the other: rename one of them',
+    ]);
+    expect([process.exitCode, encodes]).toEqual([1, 0]);
+    rmSync(join(places.drop, 'mein-pack'), { recursive: true });
+    process.exitCode = 0;
+    runWith(options('Mein Pack'), benchOf(places));
+    expect([process.exitCode, encodes]).toEqual([0, 3]);
+  });
+
   it('makes a plain id of a folder’s name', () => {
     expect(idOf('Meine Lieder')).toBe('meine-lieder');
     expect(idOf('  Nächte & Straßen 2 ')).toBe('nachte-strassen-2');
