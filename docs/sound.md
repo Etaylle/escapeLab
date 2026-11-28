@@ -2086,14 +2086,188 @@ across a reload until „Zurücksetzen" brings the score back.
 
 The score's pieces need none: „Partitur des Spiels, keine Nennung verlangt" (Lizenz).
 
+## Eigene Musik (`scripts/musicImport.ts`, `music.ts`)
+
+The score has no singing, and its owner wanted „echte Songs": music with voices, more to the
+front (Uros, 2026-11-21 and 2026-11-28). He generates pieces himself and asked whether a folder
+with files named `calm`, `critical` and so on would do. It does: the pieces go into a folder, one
+command makes a music pack of them, and the settings offer it. No code is touched.
+
+```sh
+# 1. the pieces, named by the place each fills, into a folder of the pack's name
+#    packages/client/music-in/<pack-name>/calm.mp3, tense.mp3, critical.mp3, menu-theme.mp3 …
+# 2. in the repository
+pnpm --filter @escapelab/client music-import <pack-name> --dry-run   # what it would do, every problem
+pnpm --filter @escapelab/client music-import <pack-name>             # builds the pack
+# 3. in the game: Einstellungen → Ton → Musik, the pack by its name
+```
+
+**The folder.** `packages/client/music-in/<pack-name>/` (git ignores `music-in/`: the sources
+never ship). A file is named by its place — `menu-theme`, `lobby`, `title`, `calm`, `tense`,
+`critical`, `end-won`, `end-lost` (`packFile.ts` `SLOTS`), any case — and is an mp3, wav, m4a, flac
+or ogg, whatever afconvert reads. Any subset will do. **A place without a file plays the score's
+own piece of that place**: the import writes the Hauspartitur's entry into the pack there, so a
+pack of `calm` and `critical` alone plays the score's „Druck" as its tense stem, and the Feinwahl
+and the Nennungen say so. A `pack.json` beside the pieces is optional: `name` — what the settings
+call the pack, else the folder's name — and `source` and `licence` (below). The pack's id is the
+folder's name in plain letters („Nächte & Straßen" → `nachte-strassen`); a name one of the game's
+own packs has is refused.
+
+**What the command does**, in this order, and nothing before all of it is known to work:
+
+| Step | What | Refused, with the remedy said |
+| --- | --- | --- |
+| reads the folder | each place's file, the pack.json | a file that names no place, with the nearest one („kalm.wav … did you mean calm.wav?"); two files for one place; a file of another kind; no piece at all; a pack.json that is no JSON object |
+| hears each piece | decoded with afconvert, the silence before and after it (under −60 dBFS) cut away | a file afconvert cannot read; silence; a level that would need more than +20 dB; a piece over 6 minutes; a loop under 30 s round, a piece played once under 10 s; a master cut off at full scale in 0.1 % of its samples and more (runs of three and more at ±0.999) — a lighter clipping is only said |
+| loops `menu-theme`, `lobby`, `calm`, `tense`, `critical` | the piece's start comes in over 4 s as its end goes out, in the pack format's own crossfade (`{ startMs: 1000, endMs, fadeMs: 4000 }`, Musikpakete, „Loops by crossfade") | — |
+| cuts `title` | to 45 s, the opening's length, going out over 3 s where it is cut; `end-won` and `end-lost` play whole, once | — |
+| encodes | AAC at 128 kbit/s as the found packs, the encode's times zeroed (`mp4.ts`) | a pack over 32 MiB |
+| levels | measured as encoded, brought to the score's −19 LUFS by its gain (`pcm.ts` `lufsOf`) | — |
+| writes | `public/music/packs/<id>/<place>.m4a`, `audio/packs/<id>/pack.json` with `imported` and `unaligned`, the table under Lizenz, the default where asked | — |
+
+Every problem of a run is said at once, the exit code is 1 and nothing is changed; `--dry-run`
+says the same and each piece's length, level, loop and size, and changes nothing either. The pack
+is built whole or not at all: its pieces are encoded as parts and moved in together.
+
+**Where a loop's fade starts.** A song is no loop: its end has no twin of its start, so no seam is
+sought (`seam.ts` is for found music cut to 60–120 s). The start simply comes in under the end.
+A song that ends on a held chord or stops plays to its last second. One that fades out over its
+last seconds would be played through near-silence, so the fade starts where the song's body ends:
+the end of the last second whose level lies within 6 dB of the whole's (`bodyEndOf`), sought no
+further than 20 s before the end — a longer quiet close under a loud middle is the song's own
+outro, and plays. The first second of the file is heard on the first pass only (the lead a next
+pass is caught up in).
+
+**Made once.** Each piece carries what its file was made from (`build`): its source's bytes, its
+place's kind, the script's settings and the code that hears, cuts and builds a piece (the script's
+own sections and `pcm.ts`). A second run hears nothing and writes nothing; a source changed makes
+that piece anew alone; a file taken out of the folder takes its place out of the pack, its `.m4a`
+with it, and the score's piece stands there again. To take a whole pack out, delete
+`audio/packs/<id>/` and `public/music/packs/<id>/`.
+
+**Songs are not stems** (`music.ts`). The score's three stems share a key, a tempo and a bar grid
+and change on the bar line; a found pack's stems, looping by crossfade, already change at once but
+start from the top each time over a straight 2 s. Three songs share nothing, and a song that
+starts over at every change of pressure is its first verse forever. So the pack says `unaligned`,
+`musicPacks.ts` carries that to every piece of it — the score's piece standing in an empty place
+too — and a change to or from such a piece:
+
+- comes at once, 0.3 s on (`PREPARE_S`), with no bar to wait for;
+- crosses over 3 s (`UNALIGNED_FADE_S`) on the quarter sine and its mirror, so that the two songs'
+  powers add up to one throughout (`audio.ts` `powerFadeTo`: the straight fade the game counts by,
+  heard on a curve; a change turned round mid-way starts from where it is heard, with no jump);
+- stops the song going once its fade has ended — silent by then, stopped at the music's next
+  look a tenth of a second on, so two songs are never heard together longer than the fade — and
+  keeps where it stood (`held`);
+- takes it up from there the next time it comes, by a seek in the file the page already holds
+  (a seek lands some tens of ms off, which matters where a beat is kept and not here), its next
+  round coming in as if it had played on from its start.
+
+A pack picked in the settings mid-run takes over at once too where it or the one playing is
+unaligned: a song's loop point may lie five minutes off. The menu's theme and the lobby's piece
+need nothing of this — they cross at once as before. The calm stem is heard for about half of a
+run (Music that breathes, the table), three minutes of six: a song of four minutes does not even
+come round.
+
+**In the settings** the pack stands by its name among the packs, „Eigene Stücke" under it; the
+Feinwahl offers each of its pieces for its place, by the name of its file, and a place it left
+empty shows the score's piece. Nothing of it is fetched until it is chosen: its pack.json, a few
+kB, is in the bundle, its files lie under `public/music/packs/`, which the service worker leaves
+out of every install (`sw/build.ts`), and a run fetches the three stems, the menu the theme and
+the lobby's piece, as they are first played.
+
+**What it costs.** Not the music folder's 11 MiB: that cap counts the score's own folder and the
+stings (`sfx.ts` `FOLDER_CAPS`), and each found pack has its own 9 MiB (`packs.ts` `PACK_CAP`).
+An imported pack has 32 MiB (`OWN_PACK_CAP`) and 6 minutes a piece. AAC at 128 kbit/s is 16.5 kB
+a second as afconvert writes it (72 s: 1.19 MB), so:
+
+| | Size |
+| --- | --- |
+| a song of 3 minutes | 2.97 MB |
+| a song of 4 minutes | 3.96 MB |
+| the title, cut to 45 s | 0.74 MB |
+| seven songs of 3.5 minutes and a title | 25 MB |
+| the repository's history today (packed) | 63 MiB |
+
+A pack committed adds its size to the repository for good, and every piece changed later adds
+itself again; the command says the number as it builds. A player who chose the pack fetches some
+3 MB for the menu and 9 to 12 MB for the three stems as a run starts — whole, into memory,
+compressed, as every stem is (What a page keeps) — which Render's free plan carries (100 GB a
+month) and a phone on a slow line waits for: a stem not yet here is silent until it is. That, and
+the install that keeps only the score for a phone offline, is why the default stays a flag.
+
+**Licence.** A file whose licence does not let it be passed on has no place in a public repository
+(Musikpakete, „Kept out of the repository"), and music from a generator is its owner's only as far
+as the generator's terms and the plan it was made on say. The script cannot know either, so it
+asks: `source` — where the pieces come from — and `licence` — on what terms — in the folder's
+pack.json or as `--source` and `--licence`. With both, the pack's folders can be committed, every
+piece's attribution names them („Quelle: … · Lizenz: … · bearbeitet: Schnitt, Schleife, Pegel"),
+and the pack stands in the table under Lizenz, which the run writes. **Without them the pack is for
+this machine alone**: the run writes a `.gitignore` of `*` into both of its folders, so that no
+commit takes it and no other player ever gets it, its attribution says „nur auf diesem Gerät
+eingebaut", and the run says all of that in plain words. One of the two without the other is
+refused.
+
+**The default.** `--default` names the pack in `audio/packs.default.json`, and the game plays it
+until a player picks another (`musicPacks.ts` `DEFAULT_CHOICE`; a pack named there that the build
+does not ship gives way to the score). It is refused for a pack without its terms — a default is
+for everyone. A later run without the flag takes it back, and says so. Two things to know: a
+browser that has ever saved its settings keeps the pack it had, the score's too, so the default
+reaches new players and those who press „Zurücksetzen"; and an installed app offline plays the
+score in its place, since no install keeps another pack. The tests play the score whatever that
+file names (`vite.config.ts`, an alias onto `test/packsDefault.json`), so naming a default breaks
+none; the walkthrough's `music` drill reads the file and expects that pack lit and brought back by
+„Zurücksetzen".
+
+**Vocals under the radio.** A line peaks at −19.3 dBFS at the master gain, its RMS some 12 dB
+under that; a piece at −19 LUFS plays at −48.0 with Musik at full (−51.1 at its default 70 %), and
+the radio pulls it 12 dB down (`mix.ts` `DUCK_DB`): a line lies some 28.6 dB over the music under
+it. Speech is understood over competing speech from about +10 dB, so the duck is enough for a sung
+piece by a wide margin, and no duck of a pack's own is proposed. What a level over the whole piece
+hides is its loudest passage: the import measures each piece's loudest three seconds against its
+own loudness and says so above 8 LU (`MAX_SWELL_LU`), where the line would still lie 20 dB over
+it; without the duck that passage would come within 9 dB of the line.
+`test/ownMusicPlay.test.ts` holds the levels and the duck to these numbers. This is arithmetic on
+levels: whether a sung German line fights the Leitstelle's is for the ear.
+
+**Proof.** `test/musicImport.test.ts` runs the import against folders and WAVs of its own, a tone
+of a known level "encoded" as a WAV: the command line; the folder's every problem at once; each
+check of a piece heard; the cut, the loop from the body's end and the quiet close that is kept; the
+title's 45 s; each of the eight places falling back to the score's piece; −19 LUFS as encoded; a
+second run that encodes nothing and changes no byte; one source changed, one piece made anew; a
+file removed; the name from pack.json; the licence gate both ways, the table, the default made and
+taken back; a dry run and a refused run writing nothing; the cap; the build hash.
+`test/ownMusicPlay.test.ts` plays an unaligned pack of its own beside the score on the fake graph:
+the curve and its mirror equal in power, a turn mid-fade without a jump; the change at once over
+3 s; the song going stopped as its fade ends; the song taken up where it stopped and its next
+round on time; the score's piece in an empty place crossing the same way; a pack picked mid-run
+taking over at once; nothing of the pack fetched by a run or the menu before it is chosen, and
+none of it in an install; the default named, and the one the repository names; the duck.
+`test/musicPacks.test.ts` holds the found packs to their format as before and any imported pack
+in the checkout to the import's own rules — whole songs, the 32 MiB, the guard of a pack without
+its terms.
+Measured on this machine (2026-11-28): an import end to end, with afconvert, of eight places from
+seven files — songs synthesised for it at 72, 118 and 164 bpm for the stems, a wav, an m4a and a
+flac, the score's own `end-lost.mp3` as an mp3, the decoding of an ogg tried beside them — 5.7 MB
+in 5.3 s, a second run writing no byte in 0.6 s. Across the built loops' seams, mixed as the game
+mixes them, the song that ends at its full level stays within 1.2 dB of its body in every half
+second; the one that fades out over 9 s is crossed from 6 dB under its body, as `bodyEndOf` puts
+it. Chromium's own gain automation, rendered offline, takes the curve, its turn mid-way and a
+straight fade after it without an error or a step over 0.0001 between samples. With that pack named
+as the default the Systemcheck walkthrough's `music` and `audio` groups ran green on it (21
+captures, none skipped, none failed): its theme on the menu, „Zurücksetzen" back to it, one stream
+at the first station and in the escape, the latest element 0 to 4 ms late and 1.6 to 5.4 ms off,
+the critical song alone under the siren.
+
 ## Lizenz
 
 Every sound the game ships, where it comes from and on what terms, as of 2026-11-14. The effects,
 the voices and the game's own score were generated from this repo's catalog and mission lines under
 the account's own ElevenLabs plan, and the rest is synthesised by the game as it plays — but for the
 music packs beside the score: music by people, under Creative Commons licences that let their files
-ship with an attribution (Musikpakete, above). No sample library and no music under any other
-licence is used.
+ship with an attribution (Musikpakete, above) — and for a pack its owner imported from pieces of
+their own, on the terms the owner states for it (Eigene Musik, above; „Imported packs", below). No
+sample library is used.
 
 | What | Where | Made by | When | Terms |
 | --- | --- | --- | --- | --- |
@@ -2184,6 +2358,12 @@ lines before Helmut did, are build tools that never ship.
 
 What the sound packages left for later, one line each, the newest first:
 
+- **An imported pack's loops are a song's end under its start** (S-own-music): no seam is
+  sought, and a song whose close is quiet for more than 20 s is looped through that close
+  (Eigene Musik, „Where a loop's fade starts").
+- **A named default reaches only browsers without saved settings** (S-own-music): a saved choice
+  of the score cannot be told from none (Eigene Musik, „The default").
+- **Sung pieces under the radio, by ear** (S-own-music): the duck is weighed by levels alone.
 - **The pack `panchout` waits for a download by hand** (M-packs): two Space Horror WAVs and
   „Unrecord" from itch.io (Musikpakete, „Downloads by hand").
 - **More packs** (M-packs): the owner asked for up to ten; a CC0 pack from FreePD's archive and a

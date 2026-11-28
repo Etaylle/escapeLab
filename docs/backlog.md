@@ -737,6 +737,26 @@ deinen Platz), Overcooked 2 (die Crew wählt zwischen Warten und Weiterspielen).
   zehn gewünschten (FreePD-CC0, ein Paket der besten Stücke je Platz), je etwa 8 MB im Repo; Pixabay
   und Pakete mit eigener Lizenz nur lokal.
 
+### M-3 Eigene Musik als Paket — Status: im Branch S-own-music (2026-11-28; Spec `spec-S-own-music.md`) · Größe: M
+- Uros 2026-11-21/28: Die Partitur singt nicht, er will „echte Songs" und erzeugt Stücke selbst:
+  „kann ich musik generieren und nur neuen folder machen wo ich dann calm, critical usw die musik
+  benenne damit genommen?" Ja, ohne Code anzufassen.
+- Gebaut: Stücke nach Platz benannt (`menu-theme`, `lobby`, `title`, `calm`, `tense`, `critical`,
+  `end-won`, `end-lost`; mp3, wav, m4a, flac, ogg) in `packages/client/music-in/<Name>/`, dann
+  `pnpm --filter @escapelab/client music-import <Name>` (`--dry-run` nennt jedes Problem auf
+  einmal). Fehlt ein Platz, spielt dort das Stück der Hauspartitur. Das Skript schneidet Stille,
+  legt die Schleife (Anfang blendet 4 s unter das Ende), bringt auf −19 LUFS, AAC 128 kbit/s,
+  höchstens 6 min je Stück und 32 MiB je Paket; zweiter Lauf schreibt nichts. Das Paket steht
+  unter Einstellungen → Ton → Musik. Im Einsatz wechseln seine Stücke sofort, 3 s leistungsgleich
+  überblendet, und jedes läuft dort weiter, wo es aufgehört hat.
+- Lizenz: Ohne `source` und `licence` (in `pack.json` im Ordner oder als `--source`/`--licence`)
+  bleibt das Paket auf dem eigenen Rechner (eine `.gitignore` in seinen beiden Ordnern); mit beiden
+  darf es ins Repo und steht in der Lizenztabelle. `--default` macht es zum Paket, das spielt, bis
+  jemand wählt.
+- Offen: nach Gehör — ob 3 s Überblendung zwischen echten Songs trägt, ob die Schleife am Liedende
+  sauber klingt, ob Gesang unter dem Funk stört (gerechnet: 28,6 dB Abstand); der Standard
+  erreicht nur Browser ohne gespeicherte Einstellungen (`docs/sound.md`, „Eigene Musik").
+
 ### V-3 Stimmenbesetzung: Stimmen, die sich abwechseln — Status: erledigt (V-cast, Merge 2026-11-14, 1ebaf24; zwei Review-Runden und zwei Deltas; Cloud-CI grün auf af1e84a, Check und Walkthrough; Render der Besetzung bleibt bei Uros: 21.592 Credits für 213 Zeilen, 25.575 mit --fresh; Spec `spec-V-cast.md`) · Größe: M
 - Uros 2026-11-14 08:05: „Ich will alles hören, und vielleicht ist cool, wenn sich sogar alle
   Stimmen abwechseln oder kombinieren; nutze das Beste und Maximum aus ElevenLabs."
