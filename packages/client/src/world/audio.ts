@@ -961,6 +961,34 @@ export function fadeTo(
   return { from, to, start, end: Math.max(end, start + 0.001) };
 }
 
+/** How many points a fade heard on the quarter sine is laid in (`powerFadeTo`). */
+const POWER_POINTS = 32;
+
+/**
+ * Moves `param`, which follows `fade`, on to `to` as `fadeTo` does, but heard on the quarter sine
+ * of where the straight line stands: of two sounds crossing so, one up and one down over the same
+ * span, the powers add up to one throughout (sin² + cos²), as two recordings that share no phase
+ * need it. Returns the straight fade the curve follows: `levelAt` of it says how far it has come,
+ * and a fade that follows it — straight or curved — starts from there.
+ */
+export function powerFadeTo(
+  param: AudioParam,
+  fade: Fade,
+  now: number,
+  [start, end]: readonly [number, number],
+  to: number,
+): Fade {
+  const last = Math.max(end, start + 0.001, now + 0.001);
+  const next: Fade = { from: levelAt(fade, start), to, start, end: last };
+  const along = (t: number): number => (t <= start ? levelAt(fade, t) : levelAt(next, t));
+  const heard = Float32Array.from({ length: POWER_POINTS }, (_, i) =>
+    Math.sin((Math.PI / 2) * along(now + ((last - now) * i) / (POWER_POINTS - 1))),
+  );
+  param.cancelScheduledValues(now);
+  param.setValueCurveAtTime(heard, now, last - now);
+  return next;
+}
+
 // --- what the beds, the music and the placed sounds may keep alive -----------------------
 
 /**

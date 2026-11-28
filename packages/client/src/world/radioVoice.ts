@@ -88,7 +88,7 @@ export const SPEECH_PEAK = 0.9;
 /** The static under the speech, against the speech's peak: −33 dB. */
 export const NOISE_BED = 10 ** (-33 / 20);
 /** The voice at the master gain: over the beds and the music, under the crew's own voices. */
-const VOICE_LEVEL = 0.12;
+export const VOICE_LEVEL = 0.12;
 /** The squelch before the speech, s; the tail after it. */
 export const KEY_S = 0.07;
 export const TAIL_S = 0.16;
