@@ -13,6 +13,7 @@ Tokengerät an zwei Pulten (`access`), Paketfilter mit Sperrpult und Analysepult
 Anlaufsteuerung mit Skript, Kabelkanal und Leistungsschalter an zwei Pulten (`startup`).
 Layouts/Codes sind pro Partie zufällig (seeded, deterministisch replaybar), Fehler kosten
 Countdown-Zeit. **Missionen:** Tutorial (2 Spieler), Blackout im Labor (2–3 Spieler, 5 Rätsel),
+Abriegelung (2–4 Spieler, freie Reihenfolge unter der Uhr, je Flügel eine Freigabekarte),
 die Übungshalle (2–3 Spieler, jede Station der Anlage einmal mit ihren Regeln daneben, in
 beliebiger Reihenfolge und ohne Uhr), Kettenreaktion (3 Spieler, jeder startet in einem anderen
 verschlossenen Raum und kommt nur mit Hilfe heraus) und Doppelschicht (4 Spieler in **zwei
@@ -51,6 +52,20 @@ Sechs **Notizen der letzten Schicht** hängen frei lesbar im Labor — am Hebel,
 der Luke, dazu der Dienstplan des Wechselplatzes beim Sperrpult und zwei Zettel von Haller im
 Maschinenraum und im Labor (`map.notes`): Sie erzählen, was in der Nacht geschah und warum zwei
 Anlagen ruhen, und lösen nichts.
+
+**Abriegelung** (2–4 Spieler, 15 Minuten auf *Normal*, `missions/abriegelung.json`): Trakt D,
+39 × 23 Felder, neun Räume im Raster, die Schleusenhalle in der Mitte. Die Frühschicht startet gemeinsam in
+der Halle und nimmt die Anlagen in **freier Reihenfolge**: die Zugangskontrolle im Westflügel
+(Terminal im Leitstand, Tokengerät in der Wache, Benutzerliste im Archiv), in der Schaltzelle der
+Technik den Sicherungskasten oder den Kühlkreislauf, im Ostflügel die Signalkette oder das
+Funkfeuer — zwei Wechselplätze, vier Auslosungen. Jede gelöste Anlage öffnet ihr **Ausgabefach**
+mit einer **Freigabekarte**; alle drei gehören in die Schächte des Freigabepults mitten in der
+Halle, erst dann löst die ganze Schicht dort gemeinsam aus, das Schleusentor fährt auf, und alle
+müssen hindurch. Mit der ersten Lösung beginnt die Hallenwache ihre Runde um das Pult (in ihrem
+Rücken und in der Hallenmitte sieht sie nichts; die Kameraplatte im Leitstand hält sie an), mit
+der zweiten die Laborwache und die Notfälle. West- und Ostflügel öffnen mit ihrer Lösung je ein
+Schott zur Technik. Wer nicht am Pult steht, trägt eine Karte, hält eine Platte oder liest vor:
+Jede Station hat mindestens drei Plätze (`docs/gameplay.md`, „Abriegelung").
 
 **Serverraum** (`servers`): Pult A ist ein Terminal mit Statustabelle,
 Fehlercodes, Protokoll und Befehlszeile (`start`, `restart`, `status` — tippen oder antippen),
@@ -305,7 +320,9 @@ prüft jede davon automatisch: gleiche Zeilenlängen, alles auf Bodenfeldern, ei
 Rätsel — bei einem Rätsel mit zwei Pulten (Anlaufsteuerung, Paketfilter, Serverraum) je eine für
 Pult A und Pult B, mehr als vier Felder auseinander — und per Flutfüllung mit den echten
 Tür-Regeln, dass die Stationen in Reihenfolge erreichbar sind (in freier Reihenfolge jede schon
-ohne eine gelöste) und am Ende **alle** den Notausgang erreichen können — nur eine Mission in
+ohne eine gelöste; nur eine Station, die auf ein Teil wartet, kommt nach den anderen, und die
+Validierung beweist, dass jemand jedes Teil von seinem Platz zu seiner Ablage tragen kann, sobald
+seine Station dran ist) und am Ende **alle** den Notausgang erreichen können — nur eine Mission in
 freier Reihenfolge darf ohne enden, dann gewinnt die letzte Station den Lauf. Die Übungshalle
 (`missions/uebungshalle.json`) entsteht aus der Modulliste: Nach einem neuen Modul schreibt
 `node --import tsx ../core/test/writeHall.ts` (aus `packages/server`) sie samt Harness-Plan neu.

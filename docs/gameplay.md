@@ -3,7 +3,8 @@
 How the crew steers, how it finds things, what a run leaves behind and how runs compare: the
 controls on keys and on a controller, the quick chat, the station's intercom, finding things, the
 walks of Blackout's lab, stations in any order, runs without a clock and the Übungshalle, the
-first win at the stations the whole crew presses, a crew of three, the Erfolge, the Tagesschicht,
+Abriegelung (free order under the clock, a card out of every solve), the first win at the
+stations the whole crew presses, a crew of three, the Erfolge, the Tagesschicht,
 the picture of a run, the danger sense, the Serverraum's cabling diagram, typing at its terminal,
 the Zugangskontrolle, the Anlaufsteuerung, the Paketfilter, an emergency and the open station,
 what the notepad takes down, what happens when a line drops, the demo room the server plays
@@ -312,7 +313,9 @@ The run report lists the stations in the order they were solved. The validation 
 station workable with nothing solved yet, as any may come first: reached as in a chain — by the
 whole crew together, by two players at once at two consoles, by one while another reads its
 rules — every source reachable, a cabinet's with its key in hand; a door that only a solve opens
-counts as shut (core `mission.ts` `walkFree`).
+counts as shut (core `mission.ts` `walkFree`). The one station that need not work first is one
+that waits for a part: it is proven after the others, once its parts can be carried in
+(`walkWaiting`; „Abriegelung" below).
 
 **No clock.** `timeLimitSec: 0` is a run without a clock. The HUD counts the time run since the
 lights went out, pauses left out (`clockFrom`), and never turns red; the run report keeps the
@@ -482,6 +485,94 @@ Systemcheck walkthrough plays it on two seeds that draw different stations (grou
 first station is solved, every console out of service found and held to the draw, and the page
 shot at one beside the live console (`rotation-out-of-service-<drawn>.png`); the second room is
 played to its won card (`rotation-won.png`).
+
+## Abriegelung: free order under the clock, a card out of every solve
+
+„Abriegelung" (`missions/abriegelung.json`, 39 × 23 tiles, 2–4 players, 900 s on Normal, a
+Tagesschicht of its own) is the second mission beside Blackout and the first that plays free
+order against a clock. It is data but for one rule of the validation (below), and it answers
+what the study and the playtests left open (`docs/gameplay-models.md`, ranks 2 and 4; backlog
+T-4, M-1, G-3): parallel strands that meet in one place, as an escape room's do, and a job for
+every hand of a crew of four.
+
+**The shape.** Trakt D has sealed itself over a faulty leak sensor. Nine rooms stand three by
+three, the Schleusenhalle in the middle, where the whole shift starts beside the Laborkennung on the
+Schleusentor. Three wings each hold one station, taken in any order:
+
+| Wing | Station (a run has one a wing) | Its places | Its solve opens |
+| --- | --- | --- | --- |
+| West | Zugangskontrolle (`access`): terminal in the Leitstand, token device in the Wache, the Benutzerliste in the Archiv | 3 | the Westschott from the Archiv to the Technik, the Ausgabefach in the Wache |
+| Technik | pool `technik`: Sicherungskasten (`circuit`, the box in the Schaltzelle, the Prüfpult and the Wartungsbuch in the Probenlager) or Kühlkreislauf (`switches`, the bank in the Schaltzelle, its papers in a locker in the Probenlager) | 4 or 3 | the Schaltzelle for good, the Ausgabefach in the Technik |
+| Ost | pool `funk`: Signalkette (`signal`, Pult A in the Labor, Pult B in the Funkraum, the Klemmbrett in the Labor) or Funkfeuer (`morse`, the desk in the Funkraum, a cabinet in the Labor, its key in the Probenlager) | 3 | the Ostschott from the Probenlager to the Technik, the Ausgabefach in the Funkraum |
+
+Two Wechselplätze make four draws. The Schaltzelle is a cell of three tiles whose door a plate
+holds (`untilSolved: technik`): whoever works inside is let in by a second hand and stays until
+the station is solved, as at Blackout's Anlaufsteuerung. The west wing is the Zugangskontrolle's
+first place outside the Übungshalle and its probe; its token device turns every 20 s here.
+
+**The cards.** Each wing's solve gives out a Freigabekarte (KARTE WEST, NORD, OST). A card lies
+in its wing's **Ausgabefach**: one tile walled in on every side, behind a door that only that
+wing's solve opens (`opensBy: puzzle`, the pool's id for the two Wechselplätze). No floor lies
+within a hand's reach of it (the server's 0.95 tiles), so no card is taken before its station is
+solved. The fourth station, the Freigabepult in the middle of the hall, waits for all three
+(`requiredFor`): each has a slot of its own beside the desk, west, north and east of it. Until
+they are in, E there answers „Der Station fehlt noch: KARTE WEST, KARTE NORD, KARTE OST." Then
+the whole shift presses together (`button-sync`, 3.5 s), the Schleusentor opens, and everybody
+leaves through the Schleuse to the hatch at its south end. So the order is the crew's but for
+its end, and while two work the next station somebody carries the last one's card: 26 tiles
+(6.2 s at `WALK_SPEED`) from the Wache or the Funkraum to its slot, 15 from the Technik.
+
+**What the order decides.** Nothing patrols until the first solve. With it the Hallenwache
+starts its round of the hall (32 tiles, 20 s a lap), and every card has to cross its loop to
+reach the desk; with the second solve the Laborwache starts in the Labor and the emergencies
+begin (relay, as in Blackout; three instructions a player). The Ostschott shortens the walks
+of the Technik: its readers stand in the Probenlager, 36 to 42 tiles from inside the Schaltzelle
+with the Ostschott shut and 14 to 18 with it open; the Westschott does the same between the
+Archiv and the Technik. A crew that learns the lab takes the east wing before its patrol wakes.
+
+**The Hallenwache's blind middle.** The loop runs along the hall's walls, three tiles and more
+from the Freigabepult on every side, and the cone looks only ahead (range 4, half angle 22°): the desk
+and its three slots are never in it, on any difficulty (`core/test/abriegelung.test.ts` walks
+the loop in steps of 0.05 tiles against nine points of each tile, the range scaled as „Hart"
+scales it). The three ways into the hall all cross the loop and are seen there, so a card goes
+in behind the drone — or while somebody stands on KAMERA HALTEN in the Leitstand, which stops it
+(`frozenByPlate`). Two notes of the last shift say both. The escape crosses the loop's south
+leg once more, nine steps from the desk to the hatch.
+
+**A part that reaches its station: the validation.** Until this mission nothing in
+`checkMission` proved that a part can be carried where it belongs; a test did it for the
+shipped missions only, so a mission from the editor could wait for a part behind a wall for
+good. Now `mission.ts` proves it for every mission (`checkParts`): at the stage a station is
+open, somebody reaches both the tile its part lies on and the drop-off, the others holding
+plates as in every reach proof. In a chain that is the station's place in it. In free order a
+station that waits for a part is the one kind that need not work first, so it is proven after the
+others (`walkWaiting`): round after round every waiting station whose parts can be carried in
+and which can be worked is taken as solved, which may open the way to the next one's parts,
+until all are taken; whatever is left reports what holds it up. Every station that waits for
+nothing still has to work with nothing solved, as before. `core/test/parts.test.ts` holds both
+orders to it: a part behind the door an earlier solve opens passes, one behind a later door or
+behind the door its own station opens is refused by name.
+
+**The radio fits the folder.** The voice recordings may take 24 MB and took 21.8 MB before this
+mission (`client/scripts/voice.ts` `MAX_FOLDER_BYTES`), which left some 2,900 characters. The
+mission therefore says only what a crew needs to hear: three lines of the opening (Helmut and
+the plant), the start, one nudge a station, one line on each wing's solve that says where the
+card lies — the two stations of a Wechselplatz share theirs —, and the escape: 14 texts, 1,079
+characters, all on `AWAITING_RENDER` in `client/test/voiceLines.test.ts` until they are
+rendered. It has no clock calls, no word on an alarm or an emergency and no last word, as the
+Systemcheck has none.
+
+**Proofs.** `core/test/abriegelung.test.ts` holds the design: four stations a run, three places
+at least at each, every card out of reach until its wing is solved and carried to its slot
+after, the Schleuse shut until the Freigabe, each Schott with its wing, the cell with its plate,
+the patrols' wake-up and the blind middle. The module tests win it through the reducer for crews
+of two, three and four on 200 seeds each, every draw among them, without an alarm; for a crew of
+four at a station of two consoles the harness's fourth hand holds the station's plates
+(`missionsPlayed.ts` `Roles.holder`). `server/test/abriegelungRoom.test.ts` plays all four draws
+in a real room for four — walking, E, each station by its solver on the views at its places, the
+tokens on the room's timers — in an order that is not the file's (east, west, Technik), carries
+each card from its Ausgabefach to its slot and leaves through the Schleuse. No walkthrough group
+plays it yet, and no human crew has: its time limit and the patrols' numbers are a first setting.
 
 ## The first win
 
@@ -739,8 +830,8 @@ line half typed (terminal-typing.png).
 
 A login with two factors under a running clock (`access`, backlog I-1), after Quadrilateral
 Cowboy's terminal, Among Us's ID code read and typed, and Lethal Company's terminal as the second
-player's instrument. No shipped mission has it yet — its place follows the playtest (N-6) —; it
-ships with its probe mission, `tools/fixtures/access-probe.json` („Zugangsprobe": the terminal in
+player's instrument. It is the west wing of the Abriegelung (above) — its place in Blackout
+follows the playtest (N-6) —; it ships with its probe mission, `tools/fixtures/access-probe.json` („Zugangsprobe": the terminal in
 the Leitstand, the token device in the Wache, the list on a clipboard by the terminal).
 
 - **Console A, the terminal**, is of the Serverraum's make — its screen, prompt, keys and FUNK

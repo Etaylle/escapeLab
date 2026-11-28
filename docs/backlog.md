@@ -1039,13 +1039,16 @@ deinen Platz), Overcooked 2 (die Crew wählt zwischen Warten und Weiterspielen).
   Modulliste erzeugt, im Menü mit „Jede Station zum Üben"; jeder Systemcheck-Rundgang spielt sie
   vorab als eigene Probe (Gruppe `hall`) bis zum Sieg.
 
-### G-3 Teile aus einer Lösung — Status: wartet (Entscheidung Uros) · Größe: M
+### G-3 Teile aus einer Lösung — Status: im Branch A-abriegelung (als Ausgabefach, 2026-11-28) · Größe: M
 - Studie Rang 2 (Overcooked 2, Among Us): Eine gelöste Station gibt ein Teil aus, das eine andere
   braucht, etwa eine Sicherung oder eine Lochkarte. In freier Reihenfolge teilt sich eine Crew zu
   dritt dann in ein Paar an der nächsten Station und eine Person, die das Teil trägt. Die Teile,
   ihr Tragen und ihre Ablage gibt es schon (`items`, `requiredFor`), neu ist ein Teil, das erst
   mit einer Lösung erscheint, und die Validierung, dass es seine Station erreicht. Antwortet auf
   T-4 und M-1, ohne eine Regel an einer Station zu ändern.
+- Umgesetzt mit A-1 (Abriegelung) ohne neues Kartenelement: Das Teil liegt von Anfang an in
+  einem ummauerten Ausgabefach, dessen Tür die Lösung öffnet; die Validierung beweist, dass es
+  danach seine Station erreicht. Offen bleibt nur, ob ein Teil auch sichtbar „erscheinen" soll.
 
 ### G-4 Lagetafel — Status: wartet (Entscheidung Uros) · Größe: M
 - Studie Rang 6 (Phasmophobia, das Journal als Gedächtnis der Crew): eine Tafel in der Welt, an
@@ -1208,6 +1211,40 @@ deinen Platz), Overcooked 2 (die Crew wählt zwischen Warten und Weiterspielen).
   Morgendämmerung, ein verlöschendes Summen bei „Lights Out"; das Skript lässt Liedzeilen nur in
   `sung`-Abschnitten zu. Offen bei Uros: zwei Takes der Partitur (17.665 Credits), nach Gehör
   einen ganz behalten.
+
+## Einsätze (2026-11-28)
+
+### A-1 Abriegelung: ein Einsatz in freier Reihenfolge unter der Uhr — Status: im Branch A-abriegelung (2026-11-28, nicht committet) · Größe: L
+- Auftrag Uros 2026-11-28: eine neue Karte oder Spielform, die das Gute wiederverwendet, ohne
+  Vorgaben. Umgesetzt als zweiter Einsatz neben Blackout (`missions/abriegelung.json`,
+  `docs/gameplay.md`, „Abriegelung"): 2–4 Spielende, 900 s, freie Reihenfolge, drei Flügel mit
+  je einer Station (Zugangskontrolle fest; Sicherungskasten oder Kühlkreislauf; Signalkette oder
+  Funkfeuer), jede Lösung gibt aus ihrem Ausgabefach eine Freigabekarte, alle drei gehören ans
+  Freigabepult in der Hallenmitte, dann drückt die ganze Schicht und geht durch die Schleuse.
+- Antwortet auf T-4 und M-1 (Leerlauf, dritte und vierte Hand) und setzt G-3 um, ohne neues
+  Kartenelement: Ein Ausgabefach ist eine Tür, die nur die Lösung öffnet, vor einem ummauerten
+  Feld. Am Kern geändert ist allein die Validierung: Sie beweist jetzt für jede Mission, dass
+  ein Teil seine Ablage erreicht (`mission.ts` `checkParts`, `walkWaiting`).
+- Beweise: Kern 2326 Tests (vorher 2256), darin der Einsatz für Crews von 2, 3 und 4 auf je
+  200 Seeds in jeder Auslosung ohne Alarm; `core/test/abriegelung.test.ts` (Entwurf: Karten
+  außer Reichweite, toter Winkel der Hallenwache auf jeder Stufe), `core/test/parts.test.ts`,
+  `server/test/abriegelungRoom.test.ts` (vier Spielende, alle vier Auslosungen, echte Wege).
+- Offen, Entscheidung Uros:
+  - **Funk.** Der Ordner der Aufnahmen ist bei 21,8 von 24 MB. Der Einsatz sagt deshalb nur
+    14 Texte (1079 Zeichen): Durchsage, Start, je Station ein Hinweis, je Flügel die Zeile zur
+    Karte, Flucht. Sie stehen auf `AWAITING_RENDER` und warten auf den Render (ElevenLabs,
+    nur lokal). Eine volle Fassung wie in Blackout (Uhr, Alarm, Notfall, Schlussworte, je zwei
+    Takes, rund 16.000 Zeichen über alle Stimmen) bräuchte den Deckel bei etwa 36 MB.
+  - **Playtest.** Kein Mensch hat den Einsatz gespielt. Erste Setzung: 900 s, Hallenwache
+    1,6 Felder/s mit Reichweite 4 und 22°, Laborwache ab der zweiten Lösung, Notfälle ab der
+    zweiten Lösung frühestens nach 150 s. Nach dem Playtest wie N-6 messen.
+  - **Rundgang.** `tools/shots.mjs` spielt den Einsatz nicht; eine Gruppe `abriegelung` mit
+    Plan (wie `hall`, `rotation`) fehlt, ebenso Bilder der Karte im echten Renderer.
+  - **Fluchtweg.** Vom Pult zur Luke sind es neun Schritte; die Spannung liegt im Karten-Tragen
+    durch die Runde der Hallenwache, nicht in der Flucht. Länger nur nach dem Playtest.
+- Nächster Schritt in dieselbe Richtung (Studie, „Lovers", Größe L): zwei Stationen zugleich
+  offen für eine Crew von vier, je Paar eine Instanz — ein Zustand je offener Station statt
+  einem. Bewusst nicht in diesem Paket.
 
 ## Nur lokal
 
