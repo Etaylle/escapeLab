@@ -168,7 +168,7 @@ describe('the packs imported', () => {
       for (const [slot, piece] of piecesOf(pack)) {
         expect([piece.licence, piece.author], `${pack.id}/${slot}`).toEqual(['stated', OWN_AUTHOR]);
         const terms = source ?? 'nur auf diesem Gerät eingebaut';
-        for (const part of [`„${slot}“`, pack.title, terms, licence ?? '', EDITED]) {
+        for (const part of [`„${piece.title}“`, pack.title, terms, licence ?? '', EDITED]) {
           expect(piece.attribution, `${pack.id}/${slot}`).toContain(part);
         }
       }

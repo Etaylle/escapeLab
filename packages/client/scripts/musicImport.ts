@@ -11,7 +11,8 @@
  * end-lost) as an mp3, wav, m4a, flac or ogg. Any of them may be missing: such a place plays the
  * game's own score's piece (the pack `nachtschicht`), written into the pack in its place. A
  * pack.json beside them may give the pack's `name` — else the folder's — and where the pieces come
- * from and on what terms (`source`, `licence`), which the two flags give as well.
+ * from and on what terms (`source`, `licence`), which the two flags give as well, and a title
+ * for single pieces (`titles`: { "calm": "…" }); a piece without one is called by its place.
  *
  * A run reads the folder and says every problem at once — a file that names no place, with the
  * nearest one; two files for one place; a piece too short, too long, silent or clipped; a name
@@ -21,23 +22,27 @@
  * from where its body ends (`bodyEndOf`), so that a song fading out over its last seconds is not
  * played through its fade — the title cut to TITLE_MAX_S with a fade, each encoded as AAC at the
  * packs' rate into public/music/packs/<id>/<place>.m4a, measured as encoded and brought to the
- * score's −19 LUFS by its gain, as the found packs' pieces are (packs.ts). The pack's pack.json says it is imported
- * and unaligned: its stems are songs, which the run's music crosses at once and takes up where
- * they stopped (src/world/music.ts).
+ * score's −19 LUFS by its gain, as the found packs' pieces are (packs.ts). The pack's pack.json
+ * says it is imported and unaligned: its stems are songs, which the run's music crosses at once
+ * and takes up where they stopped (src/world/music.ts).
  *
  * A piece whose source, settings and code are what its file was made from (its `build` hash) is
  * kept as it is, so a second run writes nothing; a file taken out of the folder takes its place
  * out of the pack. The pack is built whole or not at all: parts first, moved in together.
  *
  * Without a source and a licence the pack is for this machine alone: a .gitignore in both of its
- * folders keeps it out of every commit, and the run says so. With both, the folders can be
+ * folders — written before the first byte lands in them, lifted last and only for a pack with its
+ * terms — keeps it out of every commit, and the run says so. With both, the folders can be
  * committed and the pack stands in docs/sound.md's table of imported packs, which the run writes
- * anew. `--default` names the pack in audio/packs.default.json, so that it plays until a player
- * picks another; a run without the flag takes that back.
+ * anew. A .gitignore takes nothing out of a repository: a pack once committed is not made local
+ * by a run without its terms, which is refused with what to do (`git rm --cached`). `--default`
+ * names the pack in audio/packs.default.json, so that it plays until a player picks another; a
+ * run without the flag takes that back.
  *
  * Nothing here asks any service for anything. Runs on Node's own TypeScript, as the pack script
  * does: it imports nothing of the app but the pack format.
  */
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync,
@@ -61,6 +66,7 @@ import {
   MIN_LEAD_MS,
   ONCE_SECONDS,
   playedOnce,
+  SLOT_NAMES,
   SLOTS,
   type Credit,
   type Crossfade,
@@ -155,6 +161,26 @@ export interface Bench {
   readonly places: Places;
   readonly decode: Decode;
   readonly encode: Encode;
+  /** the files under `folders` that git tracks: committed, or added to be */
+  readonly tracked: (folders: readonly string[]) => string[];
+}
+
+/**
+ * The files under `folders` that git tracks, as `git ls-files` names them; none for a folder that
+ * is not there, and none where this is no checkout of a repository — then nothing is committed.
+ */
+export function trackedByGit(folders: readonly string[]): string[] {
+  const there = folders.filter((folder) => existsSync(folder));
+  const [first] = there;
+  if (first === undefined) return [];
+  try {
+    const options = { cwd: dirname(first), encoding: 'utf8', stdio: 'pipe' } as const;
+    const listed = execFileSync('git', ['ls-files', '--', ...there], options);
+    return listed.split('\n').filter((line) => line !== '');
+  } catch {
+    // No repository here, or no git on this machine: nothing of the pack is committed.
+    return [];
+  }
 }
 
 export interface Options {
@@ -172,6 +198,15 @@ const USAGE = '<pack-name> [--dry-run] [--default] [--source <text>] [--licence 
 const SWITCHES = ['--dry-run', '--default'];
 const TEXTS = ['--source', '--licence'];
 
+/** The text given after the option `flag`; fails, naming it, where none follows. */
+function textAfter(flag: string, value: string | undefined): string {
+  if (value !== undefined && !value.startsWith('--')) return value.trim();
+  throw new Error(
+    `music-import: ${flag} needs a text after it — ${USAGE}\n` +
+      `  (${flag} braucht einen Text dahinter, in Anführungszeichen.)`,
+  );
+}
+
 /** `args` taken apart: the switches set, each text given, and what is no option — the names. */
 function argsOf(args: readonly string[]) {
   const switches = new Set<string>();
@@ -180,7 +215,7 @@ function argsOf(args: readonly string[]) {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] ?? '';
     if (SWITCHES.includes(arg)) switches.add(arg);
-    else if (TEXTS.includes(arg)) texts.set(arg, args[++i] ?? '');
+    else if (TEXTS.includes(arg)) texts.set(arg, textAfter(arg, args[++i]));
     else if (!arg.startsWith('--')) names.push(arg);
     else throw new Error(`music-import: no such option ${arg} — ${USAGE}`);
   }
@@ -191,7 +226,7 @@ function argsOf(args: readonly string[]) {
 export function optionsOf(args: readonly string[]): Options {
   const { switches, texts, names } = argsOf(args);
   if (names.length > 1) throw new Error(`music-import: one pack a run, not ${names.join(', ')}`);
-  const text = (flag: string): string | null => texts.get(flag) ?? null;
+  const text = (flag: string): string | null => texts.get(flag) || null;
   return {
     pack: names[0] ?? null,
     dryRun: switches.has('--dry-run'),
@@ -323,7 +358,33 @@ export interface Named {
   readonly id: string;
   readonly name: string;
   readonly imported: Imported;
+  /** what pack.json calls single pieces (`titles`), by place */
+  readonly titles: Readonly<Partial<Record<Slot, string>>>;
   readonly problems: readonly string[];
+}
+
+/**
+ * The titles pack.json gives single pieces (`titles`: a place's name to its piece's title), and
+ * what is wrong with them: no object, a key that is no place, a title that is no text.
+ */
+export function titlesOf(meta: Folder['meta']): Pick<Named, 'titles' | 'problems'> {
+  const given = meta['titles'];
+  if (given === undefined) return { titles: {}, problems: [] };
+  if (given === null || typeof given !== 'object' || Array.isArray(given)) {
+    return { titles: {}, problems: ['"titles" in pack.json holds no object — { "calm": "…" }'] };
+  }
+  const titles: Partial<Record<Slot, string>> = {};
+  const problems: string[] = [];
+  for (const [key, value] of Object.entries(given)) {
+    const slot = SLOTS.find((each) => each === key);
+    const title = textOf(value);
+    if (slot === undefined) {
+      const near = nearestSlot(key);
+      problems.push(`"titles" names ${key}, no place of the music — did you mean ${near}?`);
+    } else if (title === null) problems.push(`"titles" gives ${key} no text`);
+    else titles[slot] = title;
+  }
+  return { titles, problems };
 }
 
 /** Whether `imported` says where its pieces come from and on what terms: it may be committed. */
@@ -348,11 +409,17 @@ function termsProblems(imported: Imported, makeDefault: boolean): string[] {
   const half = (imported.source === null) !== (imported.licence === null);
   const local = makeDefault && !licensed(imported);
   return [
-    ...(half ? ['a source and a licence go together: one of them is missing'] : []),
+    ...(half
+      ? [
+          'a source and a licence go together: one of them is missing ' +
+            '(Quelle und Lizenz gehören zusammen: eine von beiden fehlt)',
+        ]
+      : []),
     ...(local
       ? [
           '--default needs a source and a licence: a default is for everyone, and a pack ' +
-            'without them stays on this machine',
+            'without them stays on this machine (--default braucht Quelle und Lizenz: ohne ' +
+            'sie bleibt das Paket auf diesem Rechner)',
         ]
       : []),
   ];
@@ -376,11 +443,13 @@ export function namedOf(
     licence: options.licence ?? textOf(meta['licence']),
   };
   const before = id === '' ? null : packBefore(packs, id);
+  const { titles, problems: titled } = titlesOf(meta);
   const problems = [
     ...idProblems(folder, id, before),
     ...termsProblems(imported, options.makeDefault),
+    ...titled,
   ];
-  return { id, name: textOf(meta['name']) ?? folder, imported, problems };
+  return { id, name: textOf(meta['name']) ?? folder, imported, titles, problems };
 }
 
 // --- hearing a piece ------------------------------------------------------------------------
@@ -601,19 +670,23 @@ export function buildHashOf(slot: Slot, source: Uint8Array, code: string = codeH
   return createHash('sha1').update(said).update(source).digest('hex').slice(0, 16);
 }
 
-/** The credit a piece of the pack `named` carries for `slot`: the pack's source and its terms. */
+/**
+ * The credit a piece of the pack `named` carries for `slot`: its title — pack.json's for it, else
+ * the place's name as a player reads it — and the pack's source and its terms.
+ */
 export function creditOf(named: Named, slot: Slot): Credit {
   const { source, licence } = named.imported;
   const terms =
     source !== null && licence !== null
       ? `Quelle: ${source} · Lizenz: ${licence}`
       : 'nur auf diesem Gerät eingebaut, ohne Quelle und Lizenz';
+  const title = named.titles[slot] ?? SLOT_NAMES[slot];
   return {
-    title: slot,
+    title,
     author: OWN_AUTHOR,
     source: source ?? '',
     licence: 'stated',
-    attribution: `„${slot}“ – ${named.name} · ${terms} · ${EDITED}`,
+    attribution: `„${title}“ – ${named.name} · ${terms} · ${EDITED}`,
   };
 }
 
@@ -946,12 +1019,18 @@ function termsLines(named: Named, bytes: number): string[] {
       `  To hear it on the website: say where the pieces come from and on what terms, in`,
       `  ${META_FILE} ("source", "licence") or with --source and --licence, run this again,`,
       '  and commit the two folders.',
+      '  Deutsch: Ohne Quelle und Lizenz läuft dieses Paket nur auf diesem Rechner. Die Website',
+      '  wird aus dem Repository gebaut — dort ist es erst zu hören, wenn Quelle und Lizenz',
+      `  angegeben sind (${META_FILE} oder --source/--licence), der Befehl neu gelaufen ist`,
+      '  und die beiden Ordner committet sind.',
     ];
   }
   return [
     `music-import: source „${source}“, licence „${licence}“ — as docs/sound.md lists it.`,
     '  It reaches the website once its two folders are committed and pushed; committed, it',
     `  adds about ${mb(bytes)} to the repository for good, and again for every piece changed.`,
+    '  Deutsch: Auf der Website ist das Paket zu hören, sobald seine beiden Ordner committet',
+    '  und gepusht sind.',
   ];
 }
 
@@ -975,6 +1054,34 @@ function say(lines: readonly string[], failed = false): void {
   for (const line of lines) (failed ? console.error : console.log)(line);
 }
 
+/** The imported pack lying under `packs` as `id`; null for none, and for a pack of the game's. */
+function ownBefore(packs: string, id: string): PackFile | null {
+  const before = id === '' ? null : packBefore(packs, id);
+  return before?.imported === undefined ? null : before;
+}
+
+/**
+ * What is wrong where the pack of `job` names no source and licence, yet git tracks files of its
+ * folders: it was committed with its terms, and a .gitignore takes nothing out of a repository —
+ * the run would call a pack local that every clone has. Refused, with what to do instead.
+ */
+function committedProblems({ named, out, bench }: Job): string[] {
+  if (named.id === '' || licensed(named.imported)) return [];
+  const home = join(bench.places.packs, named.id);
+  const tracked = bench.tracked([home, out]);
+  if (tracked.length === 0) return [];
+  const rm = `git rm -r --cached "${home}" "${out}"`;
+  return [
+    `${tracked.length} file(s) of this pack are committed, and this run names no source and ` +
+      'licence: it cannot make a committed pack local again. Give the terms again — or take ' +
+      `the pack out of the repository yourself (${rm}, then commit) and run this again. ` +
+      `(Deutsch: ${tracked.length} Datei(en) dieses Pakets sind committet, und dieser Lauf ` +
+      'nennt keine Quelle und Lizenz: Er kann ein committetes Paket nicht wieder lokal ' +
+      'machen. Quelle und Lizenz wieder angeben — oder das Paket selbst aus dem Repository ' +
+      'nehmen, mit dem Befehl oben, committen, dann neu ausführen.)',
+  ];
+}
+
 /** What a run reads before it writes: the pack, its folder's pieces, and every problem. */
 interface Survey {
   readonly job: Job;
@@ -985,8 +1092,9 @@ interface Survey {
 
 /**
  * The folder read and every piece found, nothing written: the pack as it is named, each piece
- * kept or heard, the size it comes to, and every problem — the folder's, the name's, the
- * document's, a size over OWN_PACK_CAP. A pack whose name is wrong is not heard.
+ * kept or heard — also where its name or its terms are wrong: every problem is said at once —
+ * the size it comes to, and every problem: the folder's, the name's, a pack committed that would
+ * turn local, the document's, a size over OWN_PACK_CAP.
  */
 function survey(options: Options, bench: Bench): Survey {
   const { places } = bench;
@@ -995,15 +1103,15 @@ function survey(options: Options, bench: Bench): Survey {
   const read = readFolder(dir);
   const named = namedOf(folder, read.meta, options, places.packs);
   const out = join(places.music, named.id);
-  const before = named.id === '' ? null : packBefore(places.packs, named.id);
+  const before = ownBefore(places.packs, named.id);
   const job: Job = { dir, out, named, before, bench };
-  const files = named.problems.length === 0 ? [...read.files] : [];
-  const found = files.map(([slot, file]) => findPiece(job, slot, file));
+  const found = [...read.files].map(([slot, file]) => findPiece(job, slot, file));
   const bytes = bytesAbout(found, out);
   const cap = `about ${mb(bytes)} in all, over the ${mb(OWN_PACK_CAP)} of a pack`;
   const problems = [
     ...read.problems,
     ...named.problems,
+    ...committedProblems(job),
     ...docProblems(places.doc),
     ...(bytes > OWN_PACK_CAP ? [cap] : []),
   ];
@@ -1036,23 +1144,27 @@ interface Settled {
 }
 
 /**
- * The pack of the survey built and moved in: its parts (`partsOf`), then its files, its
- * pack.json, the guard of its folders, the document's table and the default.
+ * The pack of the survey built and moved in: the guard of its two folders before a byte lands in
+ * them, its parts (`partsOf`), then its files, its pack.json, the document's table and the
+ * default — the guard lifted last, and only for a pack with its terms.
  */
 function settle({ job, found }: Survey, makeDefault: boolean): Settled {
   const { named, bench, out } = job;
   const home = join(bench.places.packs, named.id);
+  // The guard first: whatever stops the run from here on, nothing of the pack can be committed.
+  guardFolders([home, out], true);
   const { built, bytes } = partsOf(job, found);
   moveIn(built, out);
   const pack = packFileOf(named, built, bench.places.packs);
   writeIfChanged(join(home, 'pack.json'), `${JSON.stringify(pack, null, 2)}\n`);
-  guardFolders([home, out], !licensed(named.imported));
   writeTable(bench.places.doc, bench.places.packs);
+  const settled = setDefault(bench.places.named, named.id, makeDefault);
+  guardFolders([home, out], !licensed(named.imported));
   const said = [
     `music-import: ${named.id} built, ${mb(bytes)} in ${out}`,
     ...termsLines(named, bytes),
     `music-import: pick it in the game under Einstellungen → Ton → Musik: „${named.name}“.`,
-    ...setDefault(bench.places.named, named.id, makeDefault),
+    ...settled,
   ];
   return { pack, bytes, said };
 }
@@ -1091,6 +1203,7 @@ function main(options: Options): void {
       places: PLACES,
       decode: afconvertIn(scratch),
       encode: afconvertOut(scratch, PACK_BITRATE),
+      tracked: trackedByGit,
     });
   } finally {
     rmSync(scratch, { recursive: true, force: true });

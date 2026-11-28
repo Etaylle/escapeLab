@@ -25,6 +25,18 @@ export const SLOTS = [
 ] as const;
 export type Slot = (typeof SLOTS)[number];
 
+/** What each place of the music is called where a player reads it (screens/MusicSettings.tsx). */
+export const SLOT_NAMES: Readonly<Record<Slot, string>> = {
+  'menu-theme': 'Hauptmenü',
+  lobby: 'Lobby',
+  title: 'Eröffnung',
+  calm: 'Einsatz · ruhig',
+  tense: 'Einsatz · Druck',
+  critical: 'Letzte Minute',
+  'end-won': 'Geschafft',
+  'end-lost': 'Gescheitert',
+};
+
 /** The places a piece plays once through and never round: the opening's title and the endings. */
 export const ONCE: readonly Slot[] = ['title', 'end-won', 'end-lost'];
 

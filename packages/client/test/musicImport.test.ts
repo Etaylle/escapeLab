@@ -37,6 +37,7 @@ import {
   TABLE_END,
   TABLE_START,
   tableOf,
+  trackedByGit,
   TITLE_FADE_MS,
   TITLE_MAX_S,
   type Bench,
@@ -95,6 +96,9 @@ function songOf({ seconds, level = 0.1, hz = 441, lead = 0, fade = 0, tail = 0 }
 let roots: string[] = [];
 let said: string[] = [];
 let encodes = 0;
+/** The files git tracks under a pack's folders, as the test says; and an encode that fails. */
+let tracked: string[] = [];
+let failAt = Infinity;
 
 /** Folders of a run's own: the game's own pack in place, the document with its table's lines. */
 function placesIn(): Places {
@@ -121,8 +125,10 @@ function benchOf(places: Places): Bench {
     decode: (path) => parseWav(readFileSync(path)),
     encode: (pcm, path) => {
       encodes += 1;
+      if (encodes >= failAt) throw new Error('the encoder was stopped');
       writeFileSync(path, wavBytes(pcm));
     },
+    tracked: () => tracked,
   };
 }
 
@@ -165,6 +171,8 @@ const STEMS: Readonly<Record<string, Song>> = {
 beforeEach(() => {
   said = [];
   encodes = 0;
+  tracked = [];
+  failAt = Infinity;
   vi.spyOn(console, 'log').mockImplementation((line: string) => said.push(line));
   vi.spyOn(console, 'error').mockImplementation((line: string) => said.push(line));
   process.exitCode = 0;
@@ -191,6 +199,19 @@ describe('the command line', () => {
     expect(optionsOf([]).pack).toBeNull();
     expect(() => optionsOf(['--force'])).toThrow('no such option --force');
     expect(() => optionsOf(['a', 'b'])).toThrow('one pack a run, not a, b');
+  });
+
+  it('refuses a flag whose text was forgotten, and takes a blank text as none', () => {
+    expect(() => optionsOf(['nacht', '--source'])).toThrow('--source needs a text after it');
+    expect(() => optionsOf(['nacht', '--source', '--licence', 'Pro'])).toThrow(
+      /--source needs a text after it[^]*--source braucht einen Text/,
+    );
+    expect(() => optionsOf(['--licence', '--dry-run', 'nacht'])).toThrow('--licence needs');
+    expect(optionsOf(['nacht', '--source', '   ', '--licence', ''])).toMatchObject({
+      source: null,
+      licence: null,
+    });
+    expect(optionsOf(['nacht', '--source', '  Suno  '])).toMatchObject({ source: 'Suno' });
   });
 
   it('imports the only folder there is, and names the folders where it cannot tell', () => {
@@ -454,7 +475,38 @@ describe('a pack imported', () => {
     writeFileSync(join(dir, 'pack.json'), JSON.stringify({ name: 'Lieder der Nacht' }));
     runWith(options('nacht'), benchOf(places));
     expect(packOf(places, 'nacht')).toMatchObject({ id: 'nacht', title: 'Lieder der Nacht' });
-    expect(pieceOf(places, 'nacht', 'calm').attribution).toContain('„calm“ – Lieder der Nacht');
+    const calm = pieceOf(places, 'nacht', 'calm');
+    expect(calm.attribution).toContain('„Einsatz · ruhig“ – Lieder der Nacht');
+  });
+
+  it('calls a piece by its place as a player reads it, or as pack.json titles it', () => {
+    const places = placesIn();
+    const dir = drop(places, 'nacht', STEMS);
+    writeFileSync(join(dir, 'pack.json'), JSON.stringify({ titles: { calm: ' Stille Stunde ' } }));
+    runWith(options('nacht'), benchOf(places));
+    expect(pieceOf(places, 'nacht', 'calm')).toMatchObject({
+      title: 'Stille Stunde',
+      attribution: expect.stringContaining('„Stille Stunde“ – nacht'),
+    });
+    expect(pieceOf(places, 'nacht', 'tense').title).toBe('Einsatz · Druck');
+    expect(pieceOf(places, 'nacht', 'critical').title).toBe('Letzte Minute');
+    // A title corrected changes pack.json alone: no file is made anew.
+    expect(encodes).toBe(3);
+    writeFileSync(join(dir, 'pack.json'), JSON.stringify({ titles: { calm: 'Nachtwache' } }));
+    runWith(options('nacht'), benchOf(places));
+    expect([pieceOf(places, 'nacht', 'calm').title, encodes]).toEqual(['Nachtwache', 3]);
+    const wrong = { titles: { kalm: 'x', tense: 3 } };
+    writeFileSync(join(dir, 'pack.json'), JSON.stringify(wrong));
+    said = [];
+    runWith(options('nacht'), benchOf(places));
+    expect(said.filter((line) => line.includes('problem: '))).toEqual([
+      '  problem: "titles" names kalm, no place of the music — did you mean calm?',
+      '  problem: "titles" gives tense no text',
+    ]);
+    writeFileSync(join(dir, 'pack.json'), JSON.stringify({ titles: ['x'] }));
+    said = [];
+    runWith(options('nacht'), benchOf(places));
+    expect(said.join('\n')).toContain('"titles" in pack.json holds no object');
   });
 
   it('refuses a folder named as one of the game’s own packs, and one that leaves no id', () => {
@@ -487,10 +539,12 @@ describe('the licence gate', () => {
     expect(guarded(places, 'nacht')).toEqual([true, true]);
     expect(readFileSync(join(places.music, 'nacht', '.gitignore'), 'utf8')).toBe('*\n');
     expect(said.join('\n')).toContain('this pack plays on this machine only');
-    expect(said.join('\n')).toMatch(/The website is built from the repository.*\n.*no other machine/);
+    expect(said.join('\n')).toMatch(/website is built from the repository.*\n.*no other machine/);
     expect(said.join('\n')).toContain('To hear it on the website');
+    expect(said.join('\n')).toMatch(/Deutsch: Ohne Quelle und Lizenz läuft dieses Paket nur auf/);
     expect(pieceOf(places, 'nacht', 'calm').attribution).toBe(
-      `„calm“ – nacht · nur auf diesem Gerät eingebaut, ohne Quelle und Lizenz · ${EDITED}`,
+      `„Einsatz · ruhig“ – nacht · nur auf diesem Gerät eingebaut, ohne Quelle und Lizenz` +
+        ` · ${EDITED}`,
     );
     expect(tableOf(places.packs)).toContain('| — | no imported pack is committed | | | |');
     expect(readFileSync(places.doc, 'utf8')).not.toContain('`nacht`');
@@ -507,7 +561,9 @@ describe('the licence gate', () => {
     expect(packOf(places, 'nacht').imported).toEqual(terms);
     expect(pieceOf(places, 'nacht', 'calm')).toMatchObject({
       source: 'Suno, suno.com',
-      attribution: `„calm“ – nacht · Quelle: ${terms.source} · Lizenz: ${terms.licence} · ${EDITED}`,
+      attribution:
+        `„Einsatz · ruhig“ – nacht · Quelle: ${terms.source} · Lizenz: ${terms.licence}` +
+        ` · ${EDITED}`,
     });
     // Only the credit changed: no file was made anew for it.
     expect(encodes).toBe(3);
@@ -534,6 +590,54 @@ describe('the licence gate', () => {
     expect(said.join('\n')).toContain('a source and a licence go together: one of them is missing');
     expect(process.exitCode).toBe(1);
     expect(packOf(places, 'nacht').imported).toEqual({ source: 'C', licence: 'B' });
+  });
+
+  it('guards both folders before the first byte lands, whatever stops the run', () => {
+    const places = placesIn();
+    drop(places, 'nacht', STEMS);
+    failAt = 2;
+    const terms = { source: 'Suno', licence: 'Pro' };
+    expect(() => runWith(options('nacht', terms), benchOf(places))).toThrow('was stopped');
+    // A run with its terms, stopped at its second piece: nothing of it can be committed.
+    expect(guarded(places, 'nacht')).toEqual([true, true]);
+    expect(readdirSync(join(places.music, 'nacht'))).toEqual(['.gitignore']);
+    expect(existsSync(join(places.packs, 'nacht', 'pack.json'))).toBe(false);
+    failAt = Infinity;
+    runWith(options('nacht', terms), benchOf(places));
+    expect(guarded(places, 'nacht')).toEqual([false, false]);
+  });
+
+  it('refuses to call a committed pack local: a .gitignore takes nothing out of git', () => {
+    const places = placesIn();
+    drop(places, 'nacht', STEMS);
+    const terms = { source: 'Suno', licence: 'Pro' };
+    runWith(options('nacht', terms), benchOf(places));
+    tracked = ['audio-packs/nacht/pack.json', 'music-packs/nacht/calm.m4a'];
+    const before = readFileSync(join(places.packs, 'nacht', 'pack.json'), 'utf8');
+    said = [];
+    runWith(options('nacht'), benchOf(places));
+    const problems = said.filter((line) => line.includes('problem: '));
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/2 file\(s\) of this pack are committed.*git rm -r --cached "/);
+    expect(problems[0]).toMatch(/Deutsch: 2 Datei\(en\) dieses Pakets sind committet/);
+    expect(process.exitCode).toBe(1);
+    expect(readFileSync(join(places.packs, 'nacht', 'pack.json'), 'utf8')).toBe(before);
+    expect(guarded(places, 'nacht')).toEqual([false, false]);
+    // With its terms a committed pack is imported as ever; untracked, it may turn local.
+    process.exitCode = 0;
+    runWith(options('nacht', terms), benchOf(places));
+    expect(process.exitCode).toBe(0);
+    tracked = [];
+    runWith(options('nacht'), benchOf(places));
+    expect([process.exitCode, guarded(places, 'nacht')]).toEqual([0, [true, true]]);
+  });
+
+  it('finds what git tracks under a folder, and nothing where there is no repository', () => {
+    const places = placesIn();
+    expect(trackedByGit([join(places.packs, 'gone')])).toEqual([]);
+    expect(trackedByGit([places.packs])).toEqual([]);
+    const here = new URL('../audio/packs/nachtschicht', import.meta.url).pathname;
+    expect(trackedByGit([here])).toEqual([expect.stringMatching(/nachtschicht\/pack\.json$/)]);
   });
 
   it('makes a pack the default only with its terms, and takes that back without the flag', () => {
@@ -584,6 +688,12 @@ describe('a run that changes nothing', () => {
     ]);
     expect(said.at(-1)).toBe('music-import: 5 problem(s) — nothing was changed');
     expect(outcome).toEqual({ id: 'nacht', problems: 5 });
+    // The pieces are heard though the terms are wrong too: every problem at once.
+    said = [];
+    runWith(options('nacht', { dryRun: true, source: 'Suno' }), benchOf(places));
+    expect(said.at(-1)).toBe('music-import: 6 problem(s) — nothing was changed');
+    expect(said.join('\n')).toContain('Quelle und Lizenz gehören zusammen');
+    expect(said.join('\n')).toContain('    problem: it is silent');
     expect(process.exitCode).toBe(1);
     expect([existsSync(places.music), existsSync(join(places.packs, 'nacht'))]).toEqual([
       false,

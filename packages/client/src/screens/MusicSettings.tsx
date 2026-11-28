@@ -8,7 +8,7 @@ import {
   type MusicChoice,
 } from '../world/musicPacks.js';
 import { previewing, subscribePreview, togglePreview } from '../world/musicPreview.js';
-import { SLOTS, type PackFile, type Slot } from '../world/packFile.js';
+import { SLOT_NAMES, SLOTS, type PackFile, type Slot } from '../world/packFile.js';
 import { musicListed } from '../world/samples.js';
 import { Icon } from './Icon.js';
 import { linked } from './linked.js';
@@ -26,18 +26,6 @@ import { linked } from './linked.js';
  * awaits its render is named in another's, or is the game's own. The choice is kept on this device
  * (settings.ts `music`) and the tab's „Zurücksetzen" puts it back.
  */
-
-/** What each place of the music is called here. */
-export const SLOT_NAMES: Readonly<Record<Slot, string>> = {
-  'menu-theme': 'Hauptmenü',
-  lobby: 'Lobby',
-  title: 'Eröffnung',
-  calm: 'Einsatz · ruhig',
-  tense: 'Einsatz · Druck',
-  critical: 'Letzte Minute',
-  'end-won': 'Geschafft',
-  'end-lost': 'Gescheitert',
-};
 
 /** The music with the pack `pack` chosen: the pieces picked kept, but those of that very pack. */
 export function withPack(choice: MusicChoice, pack: string): MusicChoice {
