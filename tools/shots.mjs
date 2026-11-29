@@ -641,7 +641,7 @@
  * console B switches the station on at its Schaltfeld, the other takes the
  * terminal of console A; each stage has to deal what
  * tools/fixtures/startup-plan.json says. The first value is typed, Tab
- * completing `setze` and the gap, the rest put together on the keys; before
+ * completing `setze` and the gap, the rest pressed on the terminal's keys; before
  * `start` the terminal is shot at laptop size (startup-terminal.png) and on a
  * large phone held sideways — whole, nothing scrolling, every control 44 px
  * (startup-phone-932.png), the Schaltfeld the same —; the audience's world
@@ -12043,26 +12043,44 @@ async function typeSetting(page, { gap, value }) {
   await page.keyboard.type(String(value), { delay: 40 });
 }
 
-/** A command put together on the terminal's keys in `modal`: its key, then a gap and a feeder. */
-async function keySetting(modal, input) {
-  await modal.locator(`.servers-key[data-cmd="${input.cmd}"]`).click();
+/**
+ * A command of the plan on the terminal's keys in `modal`: a gap's number or START, each one
+ * press — `zeige`, which has no key, typed at the prompt and sent with Enter. Returns it as said.
+ */
+async function keySetting(page, modal, input) {
   if (input.cmd === 'setze') {
-    await modal.locator(`.servers-key[data-gap="${input.gap}"]`).click();
-    await modal.locator(`.startup-key[data-feeder="${input.value}"]`).click();
+    const key = `.startup-key[data-gap="${input.gap}"][data-feeder="${input.value}"]`;
+    await modal.locator(key).click();
+    return `${input.gap} ${input.value}`;
   }
+  if (input.cmd === 'start') {
+    await modal.locator('.startup-start').click();
+    return 'START';
+  }
+  await page.keyboard.type(input.cmd, { delay: 40 });
+  await page.keyboard.press('Enter');
+  return input.cmd;
+}
+
+/** `setze <gap> <value>` typed at the prompt and sent with Enter; the line as it stood. */
+async function typedSetting(page, modal, input) {
+  await typeSetting(page, input);
+  const line = await modal.locator('.servers-input').inputValue();
+  await page.keyboard.press('Enter');
+  return line;
 }
 
 /**
- * A command of the plan at `player`'s terminal — `typed`: letter by letter, Tab completing the
- * command and the gap, else put together on the bezel's keys — and Enter or ⏎; it has to show
- * in the view: the value in its gap, the pulse sent. Returns the line as sent.
+ * A command of the plan at `player`'s terminal — `typed`: a setze letter by letter at the prompt,
+ * Tab completing the command and the gap, else on the terminal's keys —; it has to show in the
+ * view: the value in its gap, the pulse sent. Returns the command as sent.
  */
 async function startupCommand(player, input, typed) {
   const { page } = player;
   const modal = page.locator('.station-modal');
-  await (typed && input.cmd === 'setze' ? typeSetting(page, input) : keySetting(modal, input));
-  const line = await modal.locator('.servers-input').inputValue();
-  await (typed ? page.keyboard.press('Enter') : modal.locator('.servers-key--enter').click());
+  const line = await (typed && input.cmd === 'setze'
+    ? typedSetting(page, modal, input)
+    : keySetting(page, modal, input));
   if (!(await until(() => startupTook(player, input), 3000))) {
     throw new Error(`${player.name} sent „${line}", but it did not take: „${lastLogged(player)}"`);
   }
@@ -12245,8 +12263,7 @@ async function startupRefusal(typer, stage) {
     await startupCommand(typer, { cmd: 'setze', gap, value }, false);
   }
   const modal = typer.page.locator('.station-modal');
-  await modal.locator('.servers-key[data-cmd="start"]').click();
-  await modal.locator('.servers-key--enter').click();
+  await modal.locator('.startup-start').click();
   const refused = () => startupView(typer)?.terminal?.log.at(-1)?.tag === 'fail';
   if (!(await until(refused, 3000))) {
     throw new Error(`${typer.name}'s wrong start was not refused: „${lastLogged(typer)}"`);
@@ -15069,7 +15086,7 @@ async function accessMove({ host, guest }, input) {
 
 /**
  * A move of the hall's Anlaufsteuerung at its mover's console — the host's console A, the
- * guest's B —: a command put together on the terminal's keys (`startupCommand`), a breaker closed
+ * guest's B —: a command pressed on the terminal's keys (`startupCommand`), a breaker closed
  * once the ladder shows the pulse on its marked steps (`startupBreaker`), not at the plan's moment,
  * which was the solver's on its own clock.
  */

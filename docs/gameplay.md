@@ -909,22 +909,37 @@ Betriebsbuch in the west room), and its bay in the Übungshalle.
   A status strip over all, headed by the make (ANLAUFSTEUERUNG AS-86), says the stage and what
   the last pulse came to in the device's words. The ladder's marked steps carry a bracket and
   FENSTER over them, as the book draws them.
+- **The guide.** Under the status strip one bright line says in plain words what this console
+  does next (`guideOf`), since a first crew could not tell it from the script, the lamps and the
+  ladder. At the terminal: where the open gap's number comes from and which keys take it
+  („Betriebsbuch, Tabelle 2: Leuchtbild „Kühlkreis". Pult B fragen, welcher Abgang es zeigt —
+  Nummer bei ABGANG wählen."), then „START drücken, dann Pult B ansagen: Schalter 2 umlegen,
+  sobald die Leiter im FENSTER steht."; that the other console is unmanned; after a refused
+  start, to have the lamps called out again, until a value changes. At the Schaltfeld: to call
+  the lamps out, feeder by feeder, to wait while the pulse comes, and — the line whole in amber —
+  „JETZT den Schalter umlegen, den Pult A genannt hat."; it never names the breaker, which the
+  terminal alone knows. What the last pulse came to stands before the step („Zu früh geschaltet:
+  Impuls verworfen."). It gives rules of use and no answer: which feeder shows which picture
+  stays with the lamps and the book. The audience has none. On a phone held sideways it carries
+  the stage and the status strip gives way to it.
 - **The script** (`zeige` lists the stage and its open gaps in the log) names the load the stage
   starts — Netzeinspeisung, Notstromschiene, Kühlkreis, Lüftung, Beleuchtung, one of its own each
   stage — and has the gap `abgang`, from stage 2 on also `sperre`. Its comments are the hints:
   „Kühlkreis: Leuchtbild in Tabelle 2, Betriebsbuch", „gestört: rote Leuchte an Schaltfeld A",
-  „Schalter im Fenster der Leiter". `setze <lücke> <wert>` (or the script's own
-  `abgang = 2`) sets a gap — the value then stands bracketed and underlined, `abgang = [2]`,
-  told from the script's own text —, `start` runs the script; Tab completes a command and, after
-  `setze`, a gap of the script; the keys put the same lines together. Every comment stands on a
-  line of its own over the line it explains — a comment wraps, a command or a gap keeps its row
-  —; the log shows its last three entries whole (a phone held sideways its newest, or the hint
-  in its place), and a refused start stays in the status strip until the next `start`; the
-  device stands whole at 1280 × 720 and on a phone held sideways. The script loads
-  with a log line naming the three commands. `npm` and whatever follows it the terminal
-  answers itself, without a fault: „? npm: unbekannter Befehl — AS-86, Baujahr 1986". Once
-  `zeige` has answered last, the line under the prompt names the typed steps the stage still
-  takes: „Eingabe: setze abgang <nr> · start".
+  „Schalter im Fenster der Leiter". `setze <lücke> <wert>` (or the script's own `abgang = 2`) sets a
+  gap — the value then stands bracketed and underlined, `abgang = [2]`, told from the script's own
+  text —, `start` runs the script; Tab completes a command and, after `setze`, a gap of the script.
+  The keys beside the glass do the same with one press each: a row of the feeders' numbers under
+  each gap's name, the number a gap holds standing lit, and START, held back while a gap is open;
+  all of them rest while a pulse is on its way. Every comment stands on a line of its own over the
+  line it explains — a comment wraps, a command or a gap keeps its row —; the log shows its last
+  three entries whole (a phone held sideways its newest; the prompt and its hint are left out there,
+  the keys doing all of it), and a refused start stays in the status strip until the next `start`;
+  the device stands whole at 1280 × 720 and on a phone held sideways. The script loads with a log
+  line naming the three commands. `npm` and whatever follows it the terminal answers itself, without
+  a fault: „? npm: unbekannter Befehl — AS-86, Baujahr 1986". Once `zeige` has answered last, the
+  line under the prompt names the typed steps the stage still takes: „Eingabe: setze abgang <nr> ·
+  start".
 - **The facts and the rule lie apart.** The lamps burn only at the other console's Schaltfeld:
   three feeders show the pictures of three loads, the fourth red over dark, faulty. Which picture
   a load has stands only in the book's Tabelle 2 (grün over dunkel the Netzeinspeisung, gelb over

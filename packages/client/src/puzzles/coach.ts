@@ -71,11 +71,8 @@ const LINES = {
     mouse: 'Schreiben oder klicken: login, status, freigeben — Token: Pult B.',
   },
   'access-token': 'Konto und Token ablesen, solange der Balken läuft.',
-  'startup-terminal': {
-    touch: 'Tippen: zeige, setze, start — Leuchten am Gegenpult.',
-    mouse: 'Schreiben: zeige, setze, start — Leuchten am Gegenpult.',
-  },
-  'startup-board': 'Der Schalter zählt nur auf den markierten Stufen der Leiter.',
+  'startup-terminal': 'Die helle Zeile unter dem Kopf nennt immer den nächsten Schritt.',
+  'startup-board': 'Leuchten ansagen, dann auf das FENSTER der Leiter warten.',
   'firewall-gate': {
     touch: 'Leitung antippen, SPERREN nimmt deren unterstes Paket heraus.',
     mouse: 'Leitung anklicken, SPERREN nimmt deren unterstes Paket heraus.',

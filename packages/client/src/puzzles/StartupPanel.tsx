@@ -10,6 +10,7 @@ import {
 import {
   FEEDERS,
   LAMP_WORDS,
+  LOAD_NAMES,
   SHOWN_PREFIX,
   type ConsoleId,
   type LampColour,
@@ -38,7 +39,7 @@ import {
   typeBlip,
   voltageHum,
 } from './sounds.js';
-import { completed, lineOf, STARTUP_COMMANDS, withKey, type StartupKey } from './startupPrompt.js';
+import { completed, lineOf } from './startupPrompt.js';
 import { useNowUntil } from './syncPress.js';
 import './startup.css';
 
@@ -48,8 +49,9 @@ import './startup.css';
  * each two control lamps over a breaker, and an LED ladder that fills as a pulse comes in. In
  * each stage one console's terminal runs the script and the other's Schaltfeld takes the pulse:
  * the live part works, the other stands idle and shows nothing of the instance. A status strip
- * over both says in the device's words what the stage and the last pulse came to. The audience
- * sees both live parts side by side.
+ * over both says in the device's words what the stage and the last pulse came to, and under it
+ * the guide says in plain words what this console does next (`guideOf`). The audience sees both
+ * live parts side by side, and no guide.
  */
 
 type StartupPuzzle = PanelProps<'startup'>['puzzle'];
@@ -161,6 +163,107 @@ function terminalWords(puzzle: StartupPuzzle): string {
   const refused = terminal !== null && refusedLast(terminal.log);
   return `Skript an ${consoleName(types)} · ${refused ? 'Anlauf verweigert' : lastWords(puzzle)}`;
 }
+
+// --- the guide -----------------------------------------------------------------------------
+
+/**
+ * What the last pulse came to, said before the step that follows it: why the stage stands where
+ * it does. A stage run up swaps the sides, so each console's part is new to whoever stands there.
+ */
+const BEFORE: Readonly<Record<StartupOutcome, string>> = {
+  angelaufen: 'Stufe angelaufen, die Seiten tauschen. ',
+  verfallen: 'Zu spät: Der Impuls ist verfallen. ',
+  verworfen: 'Zu früh geschaltet: Impuls verworfen. ',
+  falsch: 'Falscher Schalter: Impuls erloschen. ',
+};
+
+const before = ({ last }: StartupPuzzle): string => (last === null ? '' : BEFORE[last]);
+
+/** A line of the log that sets a gap: `abgang = 2`. */
+const SET_LINE = /^(sperre|abgang) = \d+$/;
+
+/**
+ * Whether the start refused last still stands as it was refused: no gap set since. Once a
+ * value has changed, the next step is to start again, not to look for the wrong value.
+ */
+export function refusalStands(log: readonly StartupLogLine[]): boolean {
+  const at = log.map((line) => line.tag !== 'info').lastIndexOf(true);
+  return log[at]?.tag === 'fail' && !log.slice(at + 1).some((line) => SET_LINE.test(line.text));
+}
+
+/** The guide for a gap still open: where its number comes from, and where it goes. */
+function gapGuide(gap: StartupGap, terminal: StartupTerminal, there: string): string {
+  if (gap === 'sperre') {
+    return `${there} fragen, welcher Abgang die rote Leuchte hat — seine Nummer bei SPERRE wählen.`;
+  }
+  const load = LOAD_NAMES[terminal.load];
+  return (
+    `Betriebsbuch, Tabelle 2: Leuchtbild „${load}". ${there} fragen, welcher Abgang es zeigt — ` +
+    'Nummer bei ABGANG wählen.'
+  );
+}
+
+/** The guide at the live terminal: the gap to fill, the start, or what to tell the other side. */
+function terminalGuide(puzzle: StartupPuzzle, terminal: StartupTerminal): string {
+  const there = consoleName(other(puzzle.types));
+  const feeder = terminal.values.abgang ?? '?';
+  const close = `Schalter ${feeder} umlegen, sobald die Leiter im FENSTER steht`;
+  if (terminal.sent) {
+    return `Impuls läuft. ${there} ansagen: ${close}.`;
+  }
+  const open = terminal.gaps.find((gap) => (terminal.values[gap] ?? null) === null);
+  if (open !== undefined) {
+    return `${before(puzzle)}${gapGuide(open, terminal, there)}`;
+  }
+  if (puzzle.atOtherConsole === null) {
+    return `${there} ist unbesetzt: Ohne Gegenseite geht kein Impuls ab.`;
+  }
+  if (refusalStands(terminal.log)) {
+    return (
+      `Ein Wert passt nicht. Leuchten von ${there} neu ansagen lassen, ` +
+      'mit Tabelle 2 vergleichen.'
+    );
+  }
+  return `${before(puzzle)}START drücken, dann ${there} ansagen: ${close}.`;
+}
+
+/**
+ * The guide at the live Schaltfeld: the lamps to call out, the pulse to wait for, the moment to
+ * close the breaker. It never names the breaker: the script's value stands at the terminal only.
+ */
+function boardGuide(puzzle: StartupPuzzle, board: StartupBoard): string {
+  const there = consoleName(puzzle.types);
+  if (board.pulse === null) {
+    return (
+      `${before(puzzle)}${there} die Leuchten ansagen, Abgang für Abgang: oben, dann unten. ` +
+      'Dann auf den Impuls warten.'
+    );
+  }
+  if (board.pulse.arrived) {
+    return `JETZT den Schalter umlegen, den ${there} genannt hat.`;
+  }
+  return (
+    'Impuls kommt — noch warten. Erst im FENSTER der Leiter den Schalter umlegen, ' +
+    `den ${there} nennt.`
+  );
+}
+
+/**
+ * What this console does next, in plain words: the device says of itself what the crew would
+ * otherwise have to work out from the script, the lamps and the ladder. None for the audience,
+ * which works nothing.
+ */
+export function guideOf(puzzle: StartupPuzzle): string | null {
+  const { role, terminal, board } = puzzle;
+  if (role === 'terminal' && terminal !== null) {
+    return terminalGuide(puzzle, terminal);
+  }
+  return role === 'board' && board !== null ? boardGuide(puzzle, board) : null;
+}
+
+/** Whether the guide's step is due this moment: the pulse stands on the ladder's window. */
+const dueNow = (puzzle: StartupPuzzle): boolean =>
+  puzzle.role === 'board' && puzzle.board?.pulse?.arrived === true;
 
 // --- what a change sounds like -------------------------------------------------------------
 
@@ -301,54 +404,55 @@ function Log({ log }: { log: StartupLogLine[] }) {
   );
 }
 
-/** The terminal's keys: its commands and ⏎, the script's gaps, the feeders' numbers and erase. */
-function Keys({ gaps, put }: { gaps: readonly StartupGap[]; put: (key: StartupKey) => void }) {
-  const key = (label: string, data: Record<string, string>, pressed: StartupKey) => (
-    <button
-      key={label}
-      type="button"
-      className="servers-key startup-key"
-      data-feel="blip"
-      {...data}
-      onClick={() => put(pressed)}
-    >
-      {label}
-    </button>
-  );
+/** A gap as its row of keys names it. */
+const GAP_NAMES: Readonly<Record<StartupGap, string>> = { sperre: 'SPERRE', abgang: 'ABGANG' };
+
+/**
+ * The terminal's keys: for every gap of the stage's script a row of the feeders' numbers — a
+ * press sets that number into the gap, the one set standing lit — and START, which sends the
+ * pulse once every gap holds a number. All of them rest while a pulse is on its way.
+ */
+function Keys(props: { terminal: StartupTerminal; send: (input: StartupSetting) => void }) {
+  const { terminal, send } = props;
   const feeders = Array.from({ length: FEEDERS }, (_, i) => i + 1);
+  const open = terminal.gaps.some((gap) => (terminal.values[gap] ?? null) === null);
   return (
-    <div className="servers-keyboard">
-      <div className="servers-keys" role="group" aria-label="Befehle">
-        {STARTUP_COMMANDS.map((cmd) => key(cmd, { 'data-cmd': cmd }, { cmd }))}
-        <button
-          type="submit"
-          className="servers-key servers-key--enter"
-          data-enter=""
-          data-feel="blip"
-          aria-label="Senden"
-        >
-          ⏎
-        </button>
-      </div>
-      <div className="servers-keys" role="group" aria-label="Lücken und Abgänge">
-        {gaps.map((gap) => key(gap, { 'data-gap': gap }, { gap }))}
-        {feeders.map((feeder) =>
-          key(String(feeder), { 'data-feeder': String(feeder) }, { feeder }),
-        )}
-        <button
-          type="button"
-          className="servers-key startup-key"
-          data-erase=""
-          data-feel="blip"
-          aria-label="Zeichen zurück"
-          onClick={() => put({ erase: true })}
-        >
-          ⌫
-        </button>
-      </div>
+    <div className="servers-keyboard startup-keys">
+      {terminal.gaps.map((gap) => (
+        <div key={gap} className="startup-pick" role="group" aria-label={GAP_NAMES[gap]}>
+          <span className="startup-pick-name">{GAP_NAMES[gap]}</span>
+          {feeders.map((feeder) => (
+            <button
+              key={feeder}
+              type="button"
+              className="servers-key startup-key"
+              data-feel="blip"
+              data-gap={gap}
+              data-feeder={feeder}
+              aria-pressed={terminal.values[gap] === feeder}
+              disabled={terminal.sent}
+              onClick={() => send({ cmd: 'setze', gap, value: feeder })}
+            >
+              {feeder}
+            </button>
+          ))}
+        </div>
+      ))}
+      <button
+        type="button"
+        className="servers-key servers-key--enter startup-start"
+        data-feel="blip"
+        disabled={terminal.sent || open}
+        onClick={() => send({ cmd: 'start' })}
+      >
+        START
+      </button>
     </div>
   );
 }
+
+/** What the terminal's keys send: a number into a gap, or the start. */
+type StartupSetting = Extract<Parameters<Send>[0], { cmd: 'setze' | 'start' }>;
 
 /** The prompt's line and what holds the keyboard for it, each key typed elsewhere blipping. */
 function usePromptLine() {
@@ -443,9 +547,10 @@ function Glass(props: { terminal: StartupTerminal; children?: ReactNode }) {
 }
 
 /**
- * The live terminal: the glass with the stage's script, and the prompt taking `zeige`, `setze`
- * and `start`, typed or put together on its keys, Enter or ⏎ sending. A line it cannot read, or
- * one asking for npm, it answers at the prompt — which shakes — and sends nothing.
+ * The live terminal: the glass with the stage's script, its keys beside it — a number into a
+ * gap and the start, each a press — and the prompt, which takes the same as typed lines (`zeige`,
+ * `setze`, `start`, Enter sending). A line it cannot read, or one asking for npm, it answers at
+ * the prompt — which shakes — and sends nothing.
  */
 function Terminal(props: {
   puzzle: StartupPuzzle;
@@ -474,9 +579,9 @@ function Terminal(props: {
     send(read.input);
     setLine(() => '');
   };
-  const put = (key: StartupKey): void => {
-    setLine((now) => withKey(now, key));
+  const press = (input: StartupSetting): void => {
     setReply(null);
+    send(input);
     keepFocus(field.current);
   };
   const edit = (next: string): void => {
@@ -497,7 +602,7 @@ function Terminal(props: {
         <Reply reply={reply} refused={refused} hint={promptHint(terminal)} />
       </Glass>
       <div className="servers-bezel">
-        <Keys gaps={terminal.gaps} put={put} />
+        <Keys terminal={terminal} send={press} />
         <Link
           name={`SCHALTFELD ${other(puzzle.types).toUpperCase()}`}
           manned={puzzle.atOtherConsole !== null}
@@ -657,12 +762,27 @@ function Status({ puzzle }: { puzzle: StartupPuzzle }) {
   );
 }
 
+/**
+ * The guide under the status strip: what this console does next; lit while its step is due. It
+ * carries the stage too, for a phone held sideways, where the status strip gives way to it.
+ */
+function Guide({ puzzle }: { puzzle: StartupPuzzle }) {
+  const guide = guideOf(puzzle);
+  return guide === null ? null : (
+    <p className={`startup-guide${dueNow(puzzle) ? ' startup-guide--now' : ''}`} role="status">
+      <span className="startup-guide-stage">{`Stufe ${puzzle.stage}/${puzzle.stages} · `}</span>
+      {guide}
+    </p>
+  );
+}
+
 /** The live Schaltfeld's console: its idle terminal over the Schaltfeld, the bezel's lamp. */
 function BoardConsole(props: { puzzle: StartupPuzzle; board: StartupBoard; send: Send }) {
   const { puzzle, board, send } = props;
   return (
     <div className="startup startup--board servers">
       <Status puzzle={puzzle} />
+      <Guide puzzle={puzzle} />
       <div className="startup-device">
         <IdleTerminal puzzle={puzzle} />
         <Board puzzle={puzzle} board={board} send={send} audible />
@@ -708,6 +828,7 @@ export function StartupPanel({ puzzle, send, refused = null }: PanelProps<'start
     return (
       <div className="startup startup--terminal servers">
         <Status puzzle={puzzle} />
+        <Guide puzzle={puzzle} />
         <div className="startup-device">
           <Terminal puzzle={puzzle} terminal={terminal} send={send} refused={refused} />
           <IdleBoard puzzle={puzzle} />

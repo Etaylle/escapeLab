@@ -4,15 +4,14 @@ import { sharedStart } from './ServersPanel.js';
 /**
  * startupPrompt.ts: what the Anlaufsteuerung's terminal (StartupPanel.tsx) reads from a line
  * typed at its prompt — `zeige`, `setze <lücke> <wert>` (or the script's own
- * `<lücke> = <wert>`), `start` — what Tab completes there, and what the keys of its bezel put
- * into the line. A line that asks for npm is the one a 1986 machine answers on its own. Pure.
+ * `<lücke> = <wert>`), `start` — and what Tab completes there. A line that asks for npm is the
+ * one a 1986 machine answers on its own. Pure.
  */
 
 type StartupInput = PuzzleInputOf<'startup'>;
 
-/** The terminal's commands, as its keys and its prompt take them. */
-export const STARTUP_COMMANDS = ['zeige', 'setze', 'start'] as const;
-type StartupCommand = (typeof STARTUP_COMMANDS)[number];
+/** The terminal's commands, as its prompt takes them. */
+const STARTUP_COMMANDS = ['zeige', 'setze', 'start'] as const;
 
 /** What a typed line comes to: an input to send, npm asked for, or nothing the terminal reads. */
 export type StartupLine = { input: StartupInput } | { npm: true } | null;
@@ -95,31 +94,4 @@ function wordsAfter(said: readonly string[], gaps: readonly StartupGap[]): reado
     return STARTUP_COMMANDS;
   }
   return said.length === 1 && said[0] === 'setze' ? gaps : [];
-}
-
-/** A key of the terminal's bezel: a command, a gap of the script, a feeder's number, or erase. */
-export type StartupKey =
-  | { cmd: StartupCommand }
-  | { gap: StartupGap }
-  | { feeder: number }
-  | { erase: true };
-
-/**
- * A line with a key's word put in: `zeige` or `start` in place of the line; otherwise a `setze`
- * line, keeping the gap and the number the line names but for the one the key puts in its
- * place — a gap, or a feeder's number —, with the blank after it while the number is still to
- * come. The erase key takes the last character back.
- */
-export function withKey(line: string, key: StartupKey): string {
-  if ('erase' in key) {
-    return line.slice(0, -1);
-  }
-  if ('cmd' in key && key.cmd !== 'setze') {
-    return key.cmd;
-  }
-  const words = wordsIn(line);
-  const gap = 'gap' in key ? key.gap : (words.find(isGap) ?? null);
-  const feeder = 'feeder' in key ? key.feeder : feederIn(words.at(-1));
-  const parts = ['setze', gap, feeder].filter((part) => part !== null);
-  return `${parts.join(' ')}${feeder === null ? ' ' : ''}`;
 }

@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LOAD_NAMES } from '@escapelab/core';
 import type { ConsoleId, PuzzleView, StartupBoard, StartupTerminal } from '@escapelab/core';
 import { NotepadContext } from '../src/noting.js';
 import { elementsOf, Sheets, type Screen, type Styled } from './cascade.js';
@@ -17,6 +18,7 @@ vi.mock('../src/puzzles/sounds.js', async (importOriginal) => {
 
 const sounds = await import('../src/puzzles/sounds.js');
 const {
+  guideOf,
   humVolts,
   idlePlate,
   ladderLit,
@@ -24,6 +26,7 @@ const {
   nextStepAt,
   NPM_REPLY,
   promptHint,
+  refusalStands,
   StartupPanel,
   startupSounds,
   statusOf,
@@ -32,7 +35,7 @@ const {
 const fail = (): never => {
   throw new Error('no terminal');
 };
-const { completed, lineOf, withKey } = await import('../src/puzzles/startupPrompt.js');
+const { completed, lineOf } = await import('../src/puzzles/startupPrompt.js');
 const { heldView } = await import('../src/puzzles/Device.js');
 const { StationModal } = await import('../src/screens/Game.js');
 
@@ -110,18 +113,6 @@ describe('the terminal’s prompt', () => {
     expect(completed('setze s', ['abgang'])).toBe('setze s');
     expect(completed('setze s', ['sperre', 'abgang'])).toBe('setze sperre ');
     expect(completed('start x', ['abgang'])).toBe('start x');
-  });
-
-  it('puts a key’s word into the line: a command, a gap, a feeder in its place', () => {
-    expect(withKey('setze abgang 2', { cmd: 'start' })).toBe('start');
-    expect(withKey('', { cmd: 'setze' })).toBe('setze ');
-    expect(withKey('setze ', { gap: 'abgang' })).toBe('setze abgang ');
-    expect(withKey('setze abgang ', { feeder: 3 })).toBe('setze abgang 3');
-    expect(withKey('setze abgang 3', { feeder: 1 })).toBe('setze abgang 1');
-    expect(withKey('setze abgang 3', { gap: 'sperre' })).toBe('setze sperre 3');
-    expect(withKey('', { feeder: 2 })).toBe('setze 2');
-    expect(withKey('setze 2', { gap: 'abgang' })).toBe('setze abgang 2');
-    expect(withKey('setze abgang 3', { erase: true })).toBe('setze abgang ');
   });
 });
 
@@ -218,6 +209,116 @@ describe('the consoles', () => {
 
   it('shows nothing of the instance away from the consoles', () => {
     expect(panel(seen(null))).toBe('<p class="muted">Dieses Pult ist nicht angeschlossen.</p>');
+  });
+});
+
+describe('the terminal’s keys', () => {
+  const keys = (html: string): string[] =>
+    [...html.matchAll(/<button[^>]*class="servers-key startup-key"[^>]*>/g)].map((m) => m[0]);
+
+  it('gives every gap of the script a row of the feeders’ numbers under its name', () => {
+    const one = panel(atTerminal());
+    expect(keys(one)).toHaveLength(4);
+    expect(one).toContain('<span class="startup-pick-name">ABGANG</span>');
+    expect(one).not.toContain('SPERRE');
+    const two = panel(atTerminal({ gaps: ['sperre', 'abgang'], values: {} }));
+    expect(keys(two)).toHaveLength(8);
+    expect(two.indexOf('>SPERRE<')).toBeLessThan(two.indexOf('>ABGANG<'));
+  });
+
+  it('lights the number a gap holds, and that one alone', () => {
+    const lit = keys(panel(atTerminal({ values: { abgang: 3 } }))).filter((key) =>
+      key.includes('aria-pressed="true"'),
+    );
+    expect(lit).toHaveLength(1);
+    expect(lit[0]).toContain('data-gap="abgang" data-feeder="3"');
+  });
+
+  it('holds START back while a gap is open, and every key while a pulse is on its way', () => {
+    const start = (html: string): string => /<button[^>]*startup-start[^>]*>/.exec(html)?.[0] ?? '';
+    expect(start(panel(atTerminal()))).toContain('disabled');
+    expect(start(panel(atTerminal({ values: { abgang: 2 } })))).not.toContain('disabled');
+    const sent = panel(atTerminal({ values: { abgang: 2 }, sent: true }));
+    expect(start(sent)).toContain('disabled');
+    expect(keys(sent).every((key) => key.includes('disabled'))).toBe(true);
+  });
+});
+
+describe('the guide', () => {
+  const manned = { atOtherConsole: { playerId: 'p2', name: 'Ben' } } as Partial<Startup>;
+  const refusal = { n: 8, tag: 'fail' as const, text: 'Anlauf verweigert: ein Wert passt nicht' };
+
+  it('names the gap to fill at the terminal: its source, and the key that takes it', () => {
+    const load = atTerminal().terminal?.load ?? fail();
+    const guide = guideOf(atTerminal()) ?? '';
+    expect(guide).toMatch(/^Betriebsbuch, Tabelle 2: Leuchtbild „[^"]+"\. Pult B fragen/);
+    expect(guide).toContain('Nummer bei ABGANG wählen.');
+    expect(guide).toContain(LOAD_NAMES[load]);
+    const fault = guideOf(atTerminal({ gaps: ['sperre', 'abgang'], values: {} }));
+    expect(fault).toBe(
+      'Pult B fragen, welcher Abgang die rote Leuchte hat — seine Nummer bei SPERRE wählen.',
+    );
+  });
+
+  it('says to start once every gap holds a number, and what to tell the other side', () => {
+    const set = { ...atTerminal({ values: { abgang: 2 } }), ...manned };
+    expect(guideOf(set)).toBe(
+      'START drücken, dann Pult B ansagen: Schalter 2 umlegen, sobald die Leiter im FENSTER steht.',
+    );
+    expect(guideOf({ ...set, atOtherConsole: null })).toBe(
+      'Pult B ist unbesetzt: Ohne Gegenseite geht kein Impuls ab.',
+    );
+    expect(guideOf({ ...atTerminal({ values: { abgang: 2 }, sent: true }), ...manned })).toBe(
+      'Impuls läuft. Pult B ansagen: Schalter 2 umlegen, sobald die Leiter im FENSTER steht.',
+    );
+  });
+
+  it('keeps a refused start in view until a value changes', () => {
+    const log = atTerminal().terminal?.log ?? [];
+    const refused = { ...atTerminal({ values: { abgang: 2 }, log: [...log, refusal] }), ...manned };
+    expect(guideOf(refused)).toBe(
+      'Ein Wert passt nicht. Leuchten von Pult B neu ansagen lassen, mit Tabelle 2 vergleichen.',
+    );
+    const changed = { n: 9, tag: 'info' as const, text: 'abgang = 3' };
+    expect(refusalStands([...log, refusal])).toBe(true);
+    expect(refusalStands([...log, refusal, changed])).toBe(false);
+    expect(refusalStands(log)).toBe(false);
+    const again = atTerminal({ values: { abgang: 3 }, log: [...log, refusal, changed] });
+    expect(guideOf({ ...again, ...manned })).toMatch(/^START drücken/);
+  });
+
+  it('says at the Schaltfeld to call the lamps out, to wait, then to close — never which', () => {
+    expect(guideOf(atBoard())).toBe(
+      'Pult A die Leuchten ansagen, Abgang für Abgang: oben, dann unten. ' +
+        'Dann auf den Impuls warten.',
+    );
+    const coming = guideOf(atBoard({ pulse: { sentAt: NOW, arrived: false } })) ?? '';
+    expect(coming).toMatch(/^Impuls kommt — noch warten\./);
+    const due = atBoard({ pulse: { sentAt: NOW, arrived: true } });
+    expect(guideOf(due)).toBe('JETZT den Schalter umlegen, den Pult A genannt hat.');
+    expect(panel(due)).toContain('class="startup-guide startup-guide--now"');
+    expect(panel(atBoard())).toContain('class="startup-guide"');
+    for (const view of [atBoard(), due]) {
+      expect(guideOf(view)).not.toMatch(/Schalter \d/);
+    }
+  });
+
+  it('says first what the last pulse came to', () => {
+    expect(guideOf({ ...atBoard(), last: 'verworfen' })).toMatch(
+      /^Zu früh geschaltet: Impuls verworfen\. Pult A die Leuchten ansagen/,
+    );
+    const set = atTerminal({ values: { abgang: 2 } });
+    const late = { ...set, ...manned, last: 'verfallen' as const };
+    expect(guideOf(late)).toMatch(/^Zu spät: Der Impuls ist verfallen\. START drücken/);
+    expect(guideOf({ ...atTerminal(), last: 'angelaufen' })).toMatch(
+      /^Stufe angelaufen, die Seiten tauschen\. Betriebsbuch/,
+    );
+  });
+
+  it('is not there for the audience, which works nothing', () => {
+    const view = { ...atTerminal(), board: atBoard().board, role: null, console: null };
+    expect(guideOf(view)).toBeNull();
+    expect(panel(view)).not.toContain('startup-guide');
   });
 });
 

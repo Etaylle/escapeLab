@@ -22,6 +22,31 @@
   min-width: 0;
 }
 
+/* What this console does next, in plain words (StartupPanel.tsx `guideOf`): the brightest line
+   of the device, an amber bar at its edge — whole while the pulse stands on the window, when its
+   step is due this moment. */
+.startup-guide {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: #161d23;
+  box-shadow: inset 4px 0 0 #ffd27a;
+  color: #f4f7f9;
+  font-size: calc(var(--type-body) * var(--text-scale));
+  line-height: 1.35;
+}
+
+/* The stage, for a phone held sideways (below): the status strip says it everywhere else. */
+.startup-guide-stage {
+  display: none;
+}
+
+.startup-guide--now {
+  background: #ffd27a;
+  color: #12161a;
+  font-weight: 700;
+}
+
 /* The device's own word on what the stage and the last pulse came to, in its head's amber. */
 .startup-status {
   margin: 0;
@@ -132,8 +157,57 @@
 }
 
 /* The keys' legends as large as the glass's words: a fingertip's word. */
-.servers-keyboard .startup-key {
+.servers-keyboard .startup-key,
+.servers-keyboard .startup-start {
   font-size: calc(var(--type-body) * var(--text-scale));
+}
+
+/* The terminal's keys: a row of the feeders' numbers under each gap's name, START under them. */
+.servers-keyboard.startup-keys {
+  flex: none;
+  gap: 10px;
+}
+
+.startup-pick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(var(--target), 1fr));
+  gap: 4px 6px;
+}
+
+.startup-pick-name {
+  grid-column: 1 / -1;
+  color: #9fb0bb;
+  font-family: var(--mono);
+  font-size: calc(var(--type-body) * var(--text-scale));
+  letter-spacing: 1px;
+}
+
+/* Four to a row, each still a fingertip wide. */
+.startup-pick > .startup-key {
+  min-width: var(--target);
+}
+
+/* The number a gap holds: its key lit in the status strip's amber. */
+.startup-key[aria-pressed='true'] {
+  background: linear-gradient(180deg, #ffd27a, #c9952f);
+  color: #12161a;
+  font-weight: 700;
+}
+
+.startup-start {
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+/* A key at rest — a pulse on its way, or START with a gap still open — stands dimmed. */
+.startup-key:disabled,
+.startup-start:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.startup-key[aria-pressed='true']:disabled {
+  opacity: 0.8;
 }
 
 /* ── the Schaltfeld ─────────────────────────────────────────────────── */
@@ -384,8 +458,8 @@
 }
 
 /*
- * A phone held sideways: the live part alone, the idle part's plate left out — the status
- * strip names where the script runs —, the script tight, the log two lines high, the lamps
+ * A phone held sideways: the live part alone, the idle part's plate left out — the guide
+ * names what this console does —, the script tight, the log two lines high, the lamps
  * and the ladder a little smaller, so that the device stands in the window's height; every
  * control still a fingertip.
  */
@@ -394,22 +468,21 @@
     gap: 6px;
   }
 
-  /* The idle part's plate: the status strip says where the script runs already. */
+  /* The idle part's plate: the guide says what the live part does already. */
   .startup-device > .startup-idle {
     display: none;
   }
 
-  /* The make and the bezel's lamp give way for room: the device's head names the partner. */
-  .startup-status > .startup-make,
+  /* The bezel's lamp gives way for room: the device's head names the partner. */
   .startup-terminal .servers-link {
     display: none;
   }
 
-  /* The hint under the prompt on one row: it names the steps, the script holds the clues. */
+  /* The prompt and the hint that names what to type there give way: under a finger the keys
+     do all of it, and the guide wants its two rows. What the terminal answers stays. */
+  .startup-crt .startup-prompt,
   .startup-crt .startup-hint {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: none;
   }
 
   /* The script set close, its rows still apart: room for a later stage's longer script. */
@@ -422,10 +495,6 @@
     padding: 5px 8px;
   }
 
-  .startup-crt .servers-prompt {
-    padding-top: 2px;
-  }
-
   /* The script's heading and its line without a comment tell nothing to look up: room. */
   .startup-script > .startup-line--plain {
     display: none;
@@ -435,28 +504,50 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  /* A little wider than the Serverraum's, the send key narrower: the commands and the send key
-     on one row, the gaps and the feeders on two. */
+  /* A gap's name beside its four keys, each a fingertip wide: a row a gap. */
   .servers.startup-terminal > .servers-bezel {
     width: 16rem;
   }
 
-  .startup-terminal .servers-key--enter {
-    min-width: 48px;
+  .servers-keyboard.startup-keys {
+    gap: 4px;
   }
 
-  /* While the hint names the steps, the log's newest line gives way to it: the status strip
-     keeps a refusal in view. */
-  .startup-crt:has(.startup-hint) .startup-log {
+  .startup-pick {
+    grid-template-columns: auto repeat(4, var(--target));
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .startup-pick-name {
+    grid-column: auto;
+    letter-spacing: 0;
+  }
+
+  /* The guide says what the status strip would, and what to do: the strip gives way to it, the
+     stage it names going to the guide's head. */
+  .startup > .startup-status {
     display: none;
+  }
+
+  .startup-guide-stage {
+    display: inline;
+    color: #ffd27a;
+    font-family: var(--mono);
+  }
+
+  .startup-guide--now .startup-guide-stage {
+    color: inherit;
+  }
+
+  .startup-guide {
+    padding-block: 3px;
+    line-height: 1.2;
   }
 
   .startup-terminal .servers-key {
     min-width: 44px;
-  }
-
-  .startup-status {
-    padding-block: 0;
   }
 
   /* The newest entry alone, whole: what the last command came to is always in view. */

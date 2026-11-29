@@ -60,6 +60,7 @@ const OWN = new Set([
   'Lamp',
   'Ladder',
   'Status',
+  'Guide',
   'BoardConsole',
   'IdleTerminal',
   'IdleBoard',
@@ -168,23 +169,19 @@ describe('the terminal’s prompt and keys', () => {
     expect(lineSet(lineSetter(), 'se')).toBe('setze ');
   });
 
-  it('puts each key’s word into the line', () => {
-    const { tree } = panel('a');
+  it('sends a number into its gap with a press, and the start with START', () => {
+    const { tree, send } = panel('a');
     const keys = tree.filter(
       (node) => node.type === 'button' && node.props['data-feel'] === 'blip',
     );
-    const word = (node: Node): string => {
-      (node.props.onClick as (() => void) | undefined)?.();
-      return String(lineSet(lineSetter(), 'setze abgang '));
-    };
-    const by = (attr: string, value: string) => keys.find((node) => node.props[attr] === value);
-    expect(word(by('data-cmd', 'start') ?? fail())).toBe('start');
-    expect(word(by('data-cmd', 'setze') ?? fail())).toBe('setze abgang ');
-    expect(word(by('data-feeder', '3') ?? fail())).toBe('setze abgang 3');
-    expect(word(by('data-gap', 'abgang') ?? fail())).toBe('setze abgang ');
-    expect(word(keys.find((node) => node.props['data-erase'] !== undefined) ?? fail())).toBe(
-      'setze abgang',
-    );
+    const numbers = keys.filter((node) => node.props['data-gap'] === 'abgang');
+    expect(numbers.map((node) => node.props['data-feeder'])).toEqual([1, 2, 3, 4]);
+    (numbers[2]?.props.onClick as () => void)();
+    expect(send).toHaveBeenLastCalledWith({ cmd: 'setze', gap: 'abgang', value: 3 });
+    const start = keys.find((node) => String(node.props.className).includes('startup-start'));
+    ((start ?? fail()).props.onClick as () => void)();
+    expect(send).toHaveBeenLastCalledWith({ cmd: 'start' });
+    expect(keys).toHaveLength(5);
   });
 });
 
