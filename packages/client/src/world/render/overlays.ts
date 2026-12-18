@@ -1,3 +1,4 @@
+import { worldBeacon } from './beacon.js';
 import { carriedItem, carryLine, promptText } from '../interact.js';
 import {
   glowSpot,
@@ -111,8 +112,10 @@ function drawPings(ctx: CanvasRenderingContext2D, frame: Frame): void {
   const s = frame.camera.scale;
   const colorOf = new Map(frame.players.map((p) => [p.id, p.color]));
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  worldBeacon(ctx, frame);
   for (const ping of frame.pings) {
     const age = (frame.perf - ping.at) / PING_LIFETIME_MS;
+    if (age >= 1) continue;
     const color = colorOf.get(ping.playerId) ?? FALLBACK_COLOR;
     const [px, py] = toScreen(frame, ping.x, ping.y);
     ctx.strokeStyle = color;

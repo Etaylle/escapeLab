@@ -1309,7 +1309,10 @@ function sidesOf(
   const operator =
     crew.find((client) => consoleOf(client) === 'a') ??
     fail(`nobody stands at station ${index + 1}`);
-  const partner = crew.find((client) => consoleOf(client) === 'b') ?? null;
+  const partner = crew.find((client) =>
+    consoleOf(client) === 'b' ||
+    (def.type === 'button-sync' && def.cooling && client !== operator && consoleOf(client) === 'a')
+  ) ?? null;
   const reads = (client: TestClient): boolean =>
     client.view?.manualsHere.some((m) => m.sections.some((s) => s.puzzleId === def.id)) === true;
   const reader =

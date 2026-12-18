@@ -332,7 +332,7 @@ function finaleOf(
   if (fuse?.deliverTo === undefined || reactor.def.type !== 'button-sync') {
     throw new Error('blackout plan: the reactor needs its spare fuse and a sync press');
   }
-  const presses = inputs(reactor.rounds.flatMap((round) => round.moves), T0).length;
+  const presses = inputs(reactor.rounds.flatMap((round) => round.moves).filter(m => 'press' in m.input), T0).length;
   return {
     ersatzsicherung: { from: { x: fuse.x, y: fuse.y }, to: { ...fuse.deliverTo } },
     reaktorstart: { presses, windowMs: reactor.def.windowMs ?? 0 },

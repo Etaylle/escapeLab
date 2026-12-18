@@ -116,11 +116,15 @@ describe.each(LOOKS)('button-sync drawn as a %s: the printed log', (look) => {
     const def = defOf(undefined, look);
     const [size, paced, closed] = read(printed(def).example, PATTERNS[look].anyPace);
     expect([Number(size?.[1]), Number(closed?.[1])]).toEqual([3, 3]);
-    const results = play(def, ['a', 'b', 'c'], [
-      { by: 'a', at: T0 },
-      { by: 'b', at: T0 + Number(paced?.[1]) * 1000 },
-      { by: 'c', at: T0 + minutes(paced?.[2]) * 60_000 },
-    ]);
+    const results = play(
+      def,
+      ['a', 'b', 'c'],
+      [
+        { by: 'a', at: T0 },
+        { by: 'b', at: T0 + Number(paced?.[1]) * 1000 },
+        { by: 'c', at: T0 + minutes(paced?.[2]) * 60_000 },
+      ],
+    );
     expect(results.map((result) => result.solved)).toEqual([false, false, true]);
     expect(results.every((result) => result.penalty === null)).toBe(true);
   });
@@ -135,11 +139,15 @@ describe.each(LOOKS)('button-sync drawn as a %s: the printed log', (look) => {
     const said = String(span / 1000).replace('.', ',');
     expect(rules[0]).toContain(`innerhalb von ${said} ${said === '1' ? 'Sekunde' : 'Sekunden'}`);
     const lateAt = T0 + ms(late?.[1]);
-    const [first, second, third] = play(def, ['a', 'b'], [
-      { by: 'a', at: T0 },
-      { by: 'b', at: lateAt },
-      { by: 'a', at: lateAt + ms(again?.[1]) },
-    ]);
+    const [first, second, third] = play(
+      def,
+      ['a', 'b'],
+      [
+        { by: 'a', at: T0 },
+        { by: 'b', at: lateAt },
+        { by: 'a', at: lateAt + ms(again?.[1]) },
+      ],
+    );
     // The first press ran out before the second came: only b's is left, a hears of it.
     expect(first?.solved).toBe(false);
     expect(second?.state).toEqual({ type: 'button-sync', pressed: { b: lateAt }, expired: ['a'] });
@@ -358,5 +366,77 @@ describe.each([
         );
       }
     }
+  });
+});
+
+describe('Kaltstart', () => {
+  const def = { ...defOf(3500), cooling: true };
+  const ids = ['Anna', 'Ben', 'Clara'];
+  const context = ctx(ids, T0);
+  const initial = buttonSyncModule.init(def, mulberry32(12), context);
+  function see(s: ButtonSyncState, playerId: string | null, operating = true, crew = ids) {
+    return buttonSyncModule.view(
+      def,
+      s,
+      { playerId, operating, reading: false, console: operating ? 'a' : null },
+      { ...context, crew, operators: crew },
+    ).cooling!;
+  }
+  const input = (s: ButtonSyncState, id: string, data: unknown) =>
+    buttonSyncModule.apply(def, s, buttonSyncModule.inputSchema.parse(data), id, context).state;
+
+  it('only shows steam to the scout, gauges to the meter and controls to the wheel', () => {
+    expect(see(initial, 'Anna')).toMatchObject({
+      leak: expect.any(Number),
+      gauges: null,
+      canTurn: false,
+    });
+    expect(see(initial, 'Ben')).toMatchObject({
+      leak: null,
+      gauges: expect.any(Array),
+      canTurn: false,
+    });
+    expect(see(initial, 'Clara')).toMatchObject({ leak: null, gauges: null, canTurn: true });
+    for (const id of [...ids, null]) {
+      expect(see(initial, id, false)).toMatchObject({
+        leak: null,
+        gauges: null,
+        message: null,
+        canTurn: false,
+      });
+    }
+    expect(() => input(initial, 'Anna', { press: true })).toThrow(/Kühlkreise/);
+    expect(() => input(initial, 'Clara', { round: 0, valve: 1 })).toThrow(/Messpult/);
+    expect(() => input(initial, 'Ben', { round: 0, radio: 'number' })).toThrow(/Ansage/);
+  });
+  it('can send both calls, recover from mistakes and change roles across a pause', () => {
+    const a = input(initial, 'Anna', { round: 0, radio: 'number' });
+    const valve = see(a, 'Ben').message;
+    expect(valve).toBe(see(initial, 'Anna').leak);
+    expect(see(a, null, false).message).toBeNull();
+    const b = input(a, 'Ben', { round: 0, valve });
+    expect(see(b, 'Clara').message).toBeNull();
+    const c = input(b, 'Ben', { round: 0, radio: 'direction' });
+    const turn = see(c, 'Clara').message;
+    expect(() => input(c, 'Anna', { round: 0, turn })).toThrow();
+    const wrong = input(c, 'Clara', { round: 0, turn: turn === 'left' ? 'right' : 'left' });
+    expect(see(wrong, 'Ben')).toMatchObject({
+      fault: true,
+      done: [],
+      selected: null,
+      message: null,
+    });
+    const retried = input(wrong, 'Ben', { round: 0, valve });
+    const result = input(retried, 'Clara', { round: 0, turn });
+    const after = buttonSyncModule.resume!(def, result, T0 + 50000);
+    expect(see(after, 'Ben')).toMatchObject({
+      scout: 'Ben',
+      wheel: 'Anna',
+      meter: 'Clara',
+      done: [valve],
+    });
+    expect(see(after, 'Ben').leak).not.toBe(valve);
+    expect(() => input(after, 'Clara', { round: 0, valve })).toThrow();
+    expect(see(after, 'Ben', true, ['Anna', 'Ben'])).toMatchObject({ wheel: 'Ben', meter: 'Anna' });
   });
 });

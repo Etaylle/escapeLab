@@ -183,7 +183,7 @@ Names fade in over 300 ms; a find that matters gets its caption, a chime at most
 | 3 | Paketfilter (`firewall`, 4 rules, one wave of 7 packets) | Analysepult (21,9) and Sperrpult (26,9) in the Flur east of the Serverschott | the RICHTLINIE on the Flur's south wall, west of the Schott | opens the Serverschott, lights the Serverraum |
 | 4 | Serverraum (`servers`) | terminal and rack in the Serverraum | the Spind there | opens the Labortür, lights the Labor; both drones wake |
 | 5 | the **Wechselplatz** (pool `wechsel`): one of three, by the seed | Signalkette: console A in the Archiv by its door (7,7), B in the Maschinenraum (9,20) · Funkpult in the Labor (11,20) · Notstromkasten: box inside the Maschinenraum's door (6,14), meter in the Labor (15,20) | Klemmbrett at the Flur's west end · Aktenschrank in the Labor, its key in the Serverraum · Wartungsbuch on the Labor's west wall | opens both doors of the reactor, lights it |
-| 6 | Reaktor-Neustart (button, whole crew) | the reactor's east wall | none; the spare fuse from the Archiv | the hatch opens |
+| 6 | Reaktor-Neustart (Kaltstart, whole crew) | the reactor's east wall | none; the spare fuse from the Archiv | the hatch opens |
 
 The two stations of the Wechselplatz a run does not have stand dark with the tag „AUSSER
 BETRIEB", and so do their sources (Stations that take turns, below): the box hangs right inside
@@ -196,6 +196,26 @@ Aktenschrank's key hangs in the Serverraum over the rack — true in every draw,
 Funkpult's first nudge names it. The light travels room by room in every draw: Flur and Archiv,
 Maschinenraum, Serverraum, Labor, Reaktor (`core/test/coldOpen.test.ts`). Both drones wake
 once four stations are solved, with the Serverraum; the emergencies after three.
+
+**Kaltstart.** Once the spare fuse is in, the crew meets at the east console.
+The scout sees steam at one of three numbered valves. The meter operator selects the
+number the scout calls and reads off the turn direction. With two people the scout
+turns the wheel. With three the third person does. Either call can travel by voice
+or the **Durchfunken** button. A wrong turn resets that selection without an alarm.
+Roles rotate for the second leak. Both circuits must hold before the original
+3.5-second synchronized restart. The server keeps both repairs through a relay
+emergency. The cyan chevrons mark both ways home once the reactor starts.
+
+**Rendezvous.** In Blackout, click or tap the floor or the minimap to mark a tile.
+The most recent ping stays for ten seconds. Each badge gets its own route in the
+sender's colour, recalculated when a door moves. A diamond without a trail can
+mark an unreachable spot. The tick means another person is there. The route
+accounts for walls and furniture, but the camera operator still watches for drones.
+
+**Camera.** Once the patrols wake, holding the camera plate freezes the hallway
+drone and expands the holder’s minimap. The orange sector shows the active eye,
+and the dashed line estimates the next three seconds of flight. The holder can
+call the crossing for the fuse carrier. Moving off the plate ends the feed.
 
 **Nobody is caught for having solved a station.** After any solve, in every draw, a crew that
 stays where it stood — anywhere within reach of one of that station's consoles, or of a source

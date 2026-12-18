@@ -1939,6 +1939,7 @@ function eavesdrop(page) {
     }
     socket.on('framereceived', ({ payload }) => {
       const msg = JSON.parse(String(payload));
+      if (msg.kind === 'ping') seen.lastPing = msg;
       if (msg.kind === 'chat') {
         seen.heard.push({ playerId: msg.playerId, text: msg.text });
       }
@@ -3931,6 +3932,9 @@ async function throwLever(players) {
   await inGroup('devices', () => leverPanels(players));
   const solved = await pressTogether(players, lever);
   await captureLitFlur(first, lever);
+  if (first.seen.view.missionId === 'blackout' && players.length === 2) {
+    await captureRendezvous(first, players[1]);
+  }
   await inGroup('audio', () => soundAfterTheLever(players, solved));
 }
 
@@ -4658,6 +4662,28 @@ function chimesSaid(finds) {
     `${sounded.length} (${sounded.map(findSaid).join(', ') || 'none'}` +
     `${silent > 0 ? `; ${silent} caption(s) without` : ''})`
   );
+}
+
+// The operator pings the pressure plate from the minimap. Inspect the other
+// screen, where a click through the map would have pointed into a different room.
+async function captureRendezvous(sender, receiver) {
+  const plate = sender.seen.view.map.plates.find(p => p.id === 'flurplatte');
+  const layout = await sender.page.evaluate(() => globalThis.__escapelab?.minimap);
+  if (!layout || !plate) return skip('rendezvous.png', 'no minimap or plate');
+  const { ox, oy, cell, dpr } = layout;
+  const canvas = sender.page.locator('.world-canvas').first();
+  const box = await canvas.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    return { x: rect.left + el.clientLeft, y: rect.top + el.clientTop };
+  });
+  const x = plate.x + 0.5;
+  const y = plate.y + 0.5;
+  await sender.page.mouse.click(box.x + (ox + x * cell) / dpr, box.y + (oy + y * cell) / dpr);
+  const heard = await until(() => receiver.seen.lastPing?.x === x && receiver.seen.lastPing.y === y, 3000);
+  if (!heard) fail('the shared minimap ping did not reach the plate');
+  await sleep(600);
+  await capture(receiver.page, 'rendezvous.png');
+  console.log(`rendezvous.png     ${sender.name} → ${receiver.name}: ${JSON.stringify(receiver.seen.lastPing)}`);
 }
 
 /** lit-flur.png: the panel closed itself, the room the lever lit is up. */
@@ -14163,6 +14189,35 @@ async function cutPinnedWire(cutter, holder, pinned) {
   );
 }
 
+// Read each half from the player who can actually see it. Use the same
+// radio buttons and physical controls available to a crew without voice.
+async function coolReactor(players) {
+  const panel = (p) => p.seen.view.puzzle?.cooling;
+  for (let n = panel(players[0])?.done.length ?? 2; n < 2; n++) {
+    await until(() => players.every(p => panel(p)?.done.length === n), 4000);
+    const scout = players.find(p => panel(p)?.leak);
+    const meter = players.find(p => panel(p)?.gauges);
+    const wheel = players.find(p => panel(p)?.canTurn);
+    if (!scout || !meter || !wheel || scout === meter) throw new Error('Missing Kaltstart roles');
+    if (!n) {
+      await capture(scout.page, 'kaltstart.png');
+      await capture(meter.page, 'messpult.png');
+    }
+    const radio = p => p.page.getByRole('button', { name: 'Durchfunken' }).click();
+    if (panel(meter).selected === null) {
+      if (!panel(meter).message) await radio(scout);
+      await until(() => panel(scout)?.leak && panel(meter)?.message === panel(scout).leak, 4000);
+      await meter.page.locator('[data-valve="'+panel(meter).message+'"]').click();
+    }
+    await until(() => panel(scout)?.leak && panel(wheel)?.selected === panel(scout).leak, 4000);
+    if (!panel(wheel).message) await radio(meter);
+    await until(() => ['left', 'right'].includes(panel(wheel)?.message), 4000);
+    await wheel.page.locator('[data-turn="'+panel(wheel).message+'"]').click();
+    await until(() => players.every(p => panel(p)?.done.length === n + 1), 4000);
+    console.log('cooling            circuit '+(n+1)+' stable, called by '+scout.name);
+  }
+}
+
 /**
  * The last station, a sync for the whole crew: all gather at it, open it and press together;
  * `opened` comes in between, with the panels up.
@@ -14182,6 +14237,7 @@ async function pressLastSync(players, opened = async () => undefined) {
   }
   await sleep(400); // past the panel's fade-in
   await opened();
+  await coolReactor(players);
   const solved = await pressTogether(players, station);
   const line = `"${station.title}"`;
   await inGroup('audio', () => checkRadioVoice(players[0], solved.listening, line));

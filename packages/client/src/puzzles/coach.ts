@@ -133,7 +133,7 @@ function syncMark(puzzle: Extract<PuzzleView, { kind: 'button-sync' }>): CoachMa
  */
 export function deviceCoach(puzzle: PuzzleView, pointer: Pointer = pointerNow()): CoachMark | null {
   if (puzzle.kind === 'button-sync' && puzzle.style !== 'lever') {
-    return syncMark(puzzle);
+    return puzzle.cooling ? null : syncMark(puzzle);
   }
   const device = deviceOf(puzzle);
   if (device === null) {

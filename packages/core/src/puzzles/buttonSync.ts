@@ -1,3 +1,13 @@
+import { fail } from '../errors.js';
+import {
+  adjust,
+  coolingInput,
+  coolingView,
+  solveCooling,
+  startCooling,
+  type Cooling,
+  type CoolingView,
+} from './cooling.js';
 import { z } from 'zod';
 import { commonDefShape, type PuzzleModule } from './module.js';
 import { labDocument, type TypePlate } from './printed.js';
@@ -13,6 +23,7 @@ import { labDocument, type TypePlate } from './printed.js';
 const defSchema = z.strictObject({
   type: z.literal('button-sync'),
   ...commonDefShape,
+  cooling: z.boolean().default(false),
   windowMs: z.number().int().positive().optional(),
   /** carried like on every module, but no rule here charges it: a press that ran out is redone */
   penaltySec: z.number().int().positive().default(20),
@@ -28,13 +39,15 @@ export interface ButtonSyncState {
   pressed: Record<string, number>;
   /** whose press ran out since they last pressed, sorted: their own device says so */
   expired: string[];
+  cooling?: Cooling;
 }
 
-const inputSchema = z.strictObject({ press: z.literal(true) });
+const inputSchema = z.union([z.strictObject({ press: z.literal(true) }), coolingInput]);
 export type ButtonSyncInput = z.infer<typeof inputSchema>;
 
 export interface ButtonSyncView {
   kind: 'button-sync';
+  cooling?: CoolingView;
   /** the panel's look, from the def */
   style: ButtonSyncDef['style'];
   /** how long a press lives, from the def; null where every press counts whenever it comes */
@@ -80,7 +93,7 @@ function expireAt(def: ButtonSyncDef, state: ButtonSyncState, at: number): Butto
   }
   const gone = Object.keys(state.pressed).filter((id) => !live.some(([player]) => player === id));
   return {
-    type: 'button-sync',
+    ...state,
     pressed: Object.fromEntries(live),
     expired: [...new Set([...state.expired, ...gone])].sort(),
   };
@@ -104,7 +117,7 @@ function press(
   const pressed = { ...aged.pressed, [playerId]: at };
   return {
     state: {
-      type: 'button-sync',
+      ...aged,
       pressed,
       expired: aged.expired.filter((id) => id !== playerId),
     },
@@ -204,8 +217,7 @@ const NO_COST: Record<ButtonSyncDef['style'], string> = {
 function anyPace(style: ButtonSyncDef['style']): Printed {
   if (style === 'lever') {
     return {
-      operation:
-        `Ein umgelegter Hebel bleibt liegen, bis der Hauptschalter schließt. ${NO_COST.lever}`,
+      operation: `Ein umgelegter Hebel bleibt liegen, bis der Hauptschalter schließt. ${NO_COST.lever}`,
       rules: [
         'Wenn jeder Hebel einmal umgelegt ist, schließt der Hauptschalter; Reihenfolge und ' +
           'Abstand zählen nicht.',
@@ -292,6 +304,13 @@ export const buttonSyncModule: PuzzleModule<
   wholeCrew: true,
   fields: [
     {
+      key: 'cooling',
+      kind: 'bool',
+      label: 'Kaltstart',
+      default: false,
+      help: 'Vor dem Neustart zwei Lecks gemeinsam finden und die Ventile einstellen.',
+    },
+    {
       key: 'windowMs',
       label: 'Zeitfenster in ms',
       help:
@@ -322,9 +341,24 @@ export const buttonSyncModule: PuzzleModule<
   defSchema,
   inputSchema,
 
-  init: () => ({ type: 'button-sync', pressed: {}, expired: [] }),
+  init: (def, rng) => ({
+    type: 'button-sync',
+    pressed: {},
+    expired: [],
+    ...(def.cooling ? { cooling: startCooling(rng) } : {}),
+  }),
 
-  apply(def, state, _input, playerId, ctx) {
+  apply(def, state, input, playerId, ctx) {
+    const cooling = state.cooling;
+    if (cooling && cooling.done.length < 2) {
+      if ('press' in input) fail('Erst beide Kühlkreise stabilisieren.');
+      return {
+        state: { ...state, cooling: adjust(cooling, input, playerId, ctx.crew) },
+        solved: false,
+        penalty: null,
+      };
+    }
+    if (!('press' in input)) fail('Hier ist nur der Schalter aktiv.');
     return { ...press(def, state, playerId, ctx.at, ctx.crew), penalty: null };
   },
 
@@ -345,6 +379,7 @@ export const buttonSyncModule: PuzzleModule<
     const windowMs = def.windowMs ?? null;
     return {
       kind: 'button-sync',
+      ...(state.cooling ? { cooling: coolingView(state.cooling, viewer, ctx.crew) } : {}),
       style: def.style,
       windowMs,
       press:
@@ -363,7 +398,7 @@ export const buttonSyncModule: PuzzleModule<
   },
 
   plate(def) {
-    return DEVICE[def.style].does;
+    return def.cooling ? 'Erst die Kühlung, dann gemeinsam starten' : DEVICE[def.style].does;
   },
 
   manual(def) {
@@ -374,12 +409,20 @@ export const buttonSyncModule: PuzzleModule<
       purpose: device.purpose,
       figure: { of: device.figure, device: device.caption },
       build: device.build,
-      operation,
+      operation: def.cooling
+        ? 'Bei Dampf die Ventilnummer ansagen. Am Messpult diese Nummer wählen und die Richtung durchgeben. Am Ventil links oder rechts drehen. Nach dem ersten Leck wechseln die Rollen. ' +
+          operation
+        : operation,
       law: [{ heading: 'Schaltregel', blocks: [{ kind: 'rules', items: rules }] }],
       log,
       workshop,
     });
   },
 
-  solve: () => [{ by: 'everyone', input: { press: true } }],
+  solve(_def, { operator, partner, reader, c }) {
+    if (operator.cooling && operator.cooling.done.length < 2) {
+      return solveCooling([operator.cooling, (partner ?? reader).cooling, c?.cooling]);
+    }
+    return [{ by: 'everyone', input: { press: true } }];
+  },
 };

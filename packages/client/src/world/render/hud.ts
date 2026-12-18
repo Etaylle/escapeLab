@@ -1,3 +1,5 @@
+import { mapBeacon } from './beacon.js';
+import { surveillance } from './surveillance.js';
 import { isHorizontalDoor } from '../doors.js';
 import { carriedItem, coversArmed } from '../interact.js';
 import { isArmed, isOut, known } from '../known.js';
@@ -72,7 +74,9 @@ export function minimapLayout(
   dpr: number,
   insets: { top: number; controls: readonly Box[] },
 ): MinimapLayout {
-  const targetCss = Math.min(190, Math.max(110, (w / dpr) * 0.16));
+  const targetCss = map.cameraPatrols
+    ? Math.min(408, (w / dpr) * 0.46)
+    : Math.min(190, Math.max(110, (w / dpr) * 0.16));
   const oy = Math.max(84, insets.top) * dpr;
   // A short window has less room below the clock than beside it, and the
   // minimap shares the right edge with the buttons in that corner.
@@ -107,8 +111,10 @@ export function draw(ctx: CanvasRenderingContext2D, frame: Frame): void {
   drawStationsAndSources(ctx, frame.map, layout);
   drawLandmarks(ctx, frame, layout);
   drawGoal(ctx, frame, layout);
+  if (frame.map.cameraPatrols) surveillance(ctx, frame, layout);
   drawDrones(ctx, frame, layout);
   drawCrew(ctx, frame, layout);
+  mapBeacon(ctx, frame, layout);
   ctx.globalAlpha = 1;
 }
 

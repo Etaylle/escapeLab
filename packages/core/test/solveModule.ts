@@ -146,7 +146,9 @@ export function playInstance(
   let state = puzzleModule.init(def, mulberry32(seed), ctx(T0, null));
   const transcript: SolveAid<PuzzleInput, View>['transcript'] = [];
   const senders = (by: Move<PuzzleInput>['by']) =>
-    sendersOf(by, twoConsoles, crew, `${def.id} (seed ${seed})`);
+    by === 'partner' && puzzleModule.wholeCrew
+      ? [[crew[1]!, 'a'] as [string, ConsoleId]]
+      : sendersOf(by, twoConsoles, crew, `${def.id} (seed ${seed})`);
   /**
    * Where the station runs on its consoles' presence (`elapse`), the station brought to `at` as
    * the reducer brings it, both consoles manned: true once that solved it; throws on its alarm.
@@ -197,6 +199,7 @@ export function playInstance(
     }
     const seen = (viewer: Viewer): View => puzzleModule.view(def, state, viewer, viewCtx);
     const views = perspectivesOf(seen, twoConsoles);
+    if (puzzleModule.wholeCrew) views.partner = seen({ ...AT_A, playerId: crew[1]! });
     if (four) {
       views.c = seen({ ...AT_A, playerId: 'c', console: 'c' });
       views.d = seen({ ...AT_A, playerId: 'd', console: 'd' });

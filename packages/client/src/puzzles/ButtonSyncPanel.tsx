@@ -1,3 +1,5 @@
+import { ReactorPanel } from './ReactorPanel.js';
+import { stageChime, spinUp, relayClick } from './sounds.js';
 import { Icon } from '../screens/Icon.js';
 import { DeviceLamp } from './Device.js';
 import type { Change } from './feel.js';
@@ -41,6 +43,13 @@ export function partnersPressedWith(change: SyncChange): number {
  * refusal, no alarm. The main switch stays as built: it has its own sounds (LeverPanel).
  */
 export function syncSounds(change: SyncChange): void {
+  const a = change.before.cooling,
+    b = change.after.cooling;
+  if (a && b) {
+    if (b.done.length > a.done.length) (b.done.length === 2 ? spinUp : stageChime)();
+    else if (b.fault && !a.fault) rejectBuzz();
+    else if (a.selected !== b.selected || a.message !== b.message) relayClick();
+  }
   if (change.after.style === 'lever') {
     return;
   }
@@ -60,6 +69,7 @@ export function syncSounds(change: SyncChange): void {
  * (LeverPanel), else the mushroom button.
  */
 export function ButtonSyncPanel(props: PanelProps<'button-sync'>) {
+  if (props.puzzle.cooling) return <ReactorPanel {...props} cooling={props.puzzle.cooling} />;
   return props.puzzle.style === 'lever' ? <LeverPanel {...props} /> : <MushroomPanel {...props} />;
 }
 

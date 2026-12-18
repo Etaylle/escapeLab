@@ -243,6 +243,8 @@ function crewSees(
     views: {
       operator: openAt(atA),
       ...(atB === null ? {} : { partner: openAt(atB) }),
+      ...(atA.puzzle?.kind === 'button-sync' && atA.puzzle.cooling && roles.runner
+        ? { c: openAt(wireView(state, roles.runner)) } : {}),
       ...(atA.puzzle?.kind === 'transport' ? {
         c: openAt(wireView(state, 'p3')), d: openAt(wireView(state, 'p4')),
       } : {}),
@@ -266,7 +268,7 @@ function inputsFor(moves: Move<PuzzleInput>[], roles: Roles, crew: string[], at:
     }
     if (by === 'partner') {
       if (partner === null) {
-        throw new Error('a partner move at a station with one console');
+        return [crew[1]!]; // second badge at the shared restart panel
       }
       return [partner];
     }

@@ -1,7 +1,7 @@
 {
   "id": "blackout",
   "title": "Blackout im Labor",
-  "subtitle": "Der Klassiker: verstreute Regeln, verschlossene Türen, ein Labor im Dunkeln.",
+  "subtitle": "Eine Nachtschicht im Dunkeln, zwei Drohnen und ein überhitzter Reaktor.",
   "listOrder": 10,
   "daily": true,
   "players": { "min": 2, "max": 3 },
@@ -567,6 +567,7 @@
       "type": "button-sync",
       "id": "reaktorstart",
       "title": "Reaktor-Neustart",
+      "cooling": true,
       "nudges": [
         "Die Ersatzsicherung für den Reaktor liegt im Archiv, in der Südostecke.",
         "Schalter und Sicherungsplatz sitzen im Reaktor ganz hinten an der Ostwand, dort kommt die Sicherung rein."

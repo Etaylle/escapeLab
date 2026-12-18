@@ -48,7 +48,16 @@ const startupClock: ClockOf<'startup'> = ({ board, ladder }, now) => {
 };
 
 /** This player's press of the Synchrontaster waiting in its window for the others' presses. */
-const buttonSyncClock: ClockOf<'button-sync'> = ({ press }, now) => {
+const buttonSyncClock: ClockOf<'button-sync'> = ({ press, cooling, console }, now) => {
+  // The coolant loop is under load from the first valve selection until both
+  // circuits hold. Like the packet wave it raises tension without a deadline.
+  if (
+    console &&
+    cooling &&
+    cooling.done.length < 2 &&
+    (cooling.selected !== null || cooling.done.length > 0)
+  )
+    return 0;
   const expiresAt = press?.expiresAt ?? null;
   return press === null || expiresAt === null || expiresAt <= now
     ? null

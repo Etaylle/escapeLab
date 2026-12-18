@@ -58,6 +58,8 @@ export interface ArtKit {
   /** the map last dressed, what it was dressed for, and its dressing */
   dressed: { map: DressMap; key: string; dressed: Dressed } | null;
   atlas: Atlas;
+  /** Trakt C floor art, owned and released with the scene. */
+  decks: Map<string, HTMLCanvasElement>;
   /** the glows in the shape of what the E prompt names, per zoom level (silhouette.ts) */
   glows: Glows;
   /** the map's floor, walls and furniture baked on the grid last drawn on (tileCache.ts) */
@@ -75,6 +77,7 @@ export function artKit(make?: CanvasMaker): ArtKit {
   return {
     dressed: null,
     atlas,
+    decks: new Map(),
     glows: newGlows(atlas.make),
     tiles: null,
     particles: newParticles(),

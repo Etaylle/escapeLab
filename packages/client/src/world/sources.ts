@@ -191,6 +191,9 @@ function decorSources(frame: Frame): LightSource[] {
     const x = piece.x + 0.5;
     const y = piece.y + 0.5;
     if (piece.kind === 'core') {
+      if (frame.missionId === 'blackout' && frame.escapeSince !== null) {
+        return [{x,y,colour:[61,242,222],reach:4.7,strength:0.72}];
+      }
       const pulse = { ...CORE_PULSE };
       return [{ x, y: y - 0.1, colour: colourOf(REACTOR), reach: 3.4, strength: 0.7, pulse }];
     }

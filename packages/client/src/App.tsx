@@ -1092,7 +1092,7 @@ export function App({ boot }: { boot: EditorBoot }) {
 
   return (
     <div className="app">
-      <div className="scanlines" aria-hidden="true" />
+      <div className="scanlines" data-world={(conn.view ?? conn.spectatorView)?.missionId} aria-hidden="true" />
       <DoorWipe doors={doors} kind={kind} />
       <AppBar
         conn={conn}

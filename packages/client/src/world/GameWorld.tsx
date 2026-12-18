@@ -88,6 +88,7 @@ import { highlightProbe } from './render/highlight.js';
 import { labelsShown } from './render/labels.js';
 import { minimapGoal, minimapLayout } from './render/hud.js';
 import { dropLight } from './render/light.js';
+import { BEACON_MS, mapPoint } from './render/beacon.js';
 import { PING_LIFETIME_MS } from './render/overlays.js';
 import { drawFrame } from './render/pipeline.js';
 import { passProfile, profileRequested } from './render/profile.js';
@@ -481,9 +482,19 @@ function onPointerDown(loop: Loop, e: PointerEvent): void {
   }
   const rect = canvas.getBoundingClientRect();
   const s = sim.scale;
-  const dpr = canvas.height / rect.height;
-  const px = (e.clientX - rect.left) * dpr;
-  const py = (e.clientY - rect.top) * dpr;
+  // The border is outside the backing store. Scaling both axes by the outer
+  // height shifts a click by a whole minimap tile on a wide screen.
+  if (!canvas.clientWidth || !canvas.clientHeight) return;
+  const px = (e.clientX - rect.left - canvas.clientLeft) * canvas.width / canvas.clientWidth;
+  const py = (e.clientY - rect.top - canvas.clientTop) * canvas.height / canvas.clientHeight;
+  const frame = loop.drawn;
+  if (frame?.missionId === 'blackout' && frame.minimap && frame.hud > 0) {
+    const target = mapPoint(frame.minimap, px, py);
+    if (target) {
+      loop.live.current.send({ kind: 'ping', ...target });
+      return;
+    }
+  }
   const wx = sim.draw.x + (px - canvas.width / 2) / s;
   const wy = sim.draw.y + (py - canvas.height / 2) / s;
   loop.live.current.send({
@@ -944,7 +955,8 @@ function lightRoom(loop: Loop, map: WorldMap, room: string, since: number): Room
 /** The pings still showing at `perf`; one this screen has not shown yet blips. */
 function livePings(loop: Loop, perf: number): MapPing[] {
   const pings = loop.pings;
-  const live = pings.current.filter((p) => perf - p.at < PING_LIFETIME_MS);
+  const last = loop.live.current.view.missionId === 'blackout' ? pings.current.at(-1) : null;
+  const live = pings.current.filter((p) => perf - p.at < (p === last ? BEACON_MS : PING_LIFETIME_MS));
   if (live.length !== pings.current.length) {
     pings.current = live;
   }

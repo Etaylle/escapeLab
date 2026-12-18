@@ -203,6 +203,7 @@ function drawEmissive(ctx: CanvasRenderingContext2D, frame: Frame): void {
     ctx.restore();
   }
   for (const piece of frame.map.decor) {
+    if (frame.missionId === 'blackout' && (piece.kind === 'core' || piece.kind === 'rack')) continue;
     const variant = decorVariant(piece);
     if (!decorGlows(piece.kind, variant) || !inView(frame, piece.x, piece.y)) continue;
     if (!lightShown(frame, piece.x, piece.y)) continue;

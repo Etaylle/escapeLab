@@ -47,6 +47,7 @@ import {
   operatorsOf,
   outOfService,
   platePressed,
+  patrollingDrones,
   readersOf,
   sourceOpen,
   stationArmed,
@@ -410,6 +411,8 @@ export function partKind(label: string): PartKind {
  * `positions` messages) and are not part of this view.
  */
 export interface MapView {
+  /** Live camera overlay, private to the operator holding Blackout's camera plate. */
+  cameraPatrols?: { id: string; waypoints: { x: number; y: number }[]; speed: number }[];
   width: number;
   height: number;
   tiles: string[];
@@ -1107,7 +1110,20 @@ function mapViewFor(state: GameState, viewer: MapViewer): MapView | null {
   }
   const seat = viewer === null ? state.players[0] : state.players.find((p) => p.id === viewer);
   const spawn = seat?.spawn;
+  const monitoring =
+    state.mission.id === 'blackout' &&
+    viewer !== null &&
+    state.presence.plates.kameraplatte?.includes(viewer) &&
+    platePressed(state, 'kameraplatte');
+  const feeds = monitoring ? patrollingDrones(map, state) : [];
   return {
+    ...(feeds.length ? {
+      cameraPatrols: feeds.map(({ id, speed, waypoints }) => ({
+        id,
+        speed,
+        waypoints: waypoints.map(({ x, y }) => ({ x: x + 0.5, y: y + 0.5 })),
+      })),
+    } : {}),
     width: map.tiles[0]?.length ?? 0,
     height: map.tiles.length,
     tiles: [...map.tiles],

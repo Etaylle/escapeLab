@@ -1,3 +1,4 @@
+import { blackout } from './blackout.js';
 import { animTime, cableSwing, propSeed } from '../anim.js';
 import { dressedFor } from '../artKit.js';
 import { css, VOID } from '../palette.js';
@@ -27,6 +28,7 @@ export function draw(ctx: CanvasRenderingContext2D, frame: Frame): void {
   inTiles(ctx, frame);
   const view = viewOf(frame);
   drawSurfaces(ctx, frame, view);
+  if (frame.missionId === 'blackout') blackout(ctx, frame, view);
   drawWallMotion(ctx, frame, view);
 }
 

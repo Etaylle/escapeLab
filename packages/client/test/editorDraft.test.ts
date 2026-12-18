@@ -243,14 +243,14 @@ describe('a puzzle’s own fields and penalty, draft ↔ JSON', () => {
     const blackout = shipped.find(({ name }) => name === 'blackout.json')?.data;
     const draft = loaded(blackout);
     expect(draft.puzzles.map((p) => [p.type, p.penaltySec, p.fields])).toEqual([
-      ['button-sync', null, { windowMs: 3500, style: 'lever' }],
+      ['button-sync', null, { cooling: false, windowMs: 3500, style: 'lever' }],
       ['startup', null, { stages: 2, travelSec: 6, windowSec: 3 }],
       ['firewall', null, { waves: 1, packets: 7, fallSec: 14, rules: 4 }],
       ['servers', null, { crashed: 4, trap: true }],
       ['signal', null, { stages: 4, length: 4, legend: true, fleetingFrom: 3, greyFrom: 4 }],
       ['morse', null, {}],
       ['circuit', 30, { wires: { min: 4, max: 6 }, shorts: 3, burnoutSec: 60 }],
-      ['button-sync', null, { windowMs: 3500, style: 'button' }],
+      ['button-sync', null, { cooling: true, windowMs: 3500, style: 'button' }],
     ]);
     const json = draftToJson(draft) as { puzzles: Record<string, unknown>[] };
     expect(json.puzzles[0]).toMatchObject({ type: 'button-sync', style: 'lever' });
@@ -280,7 +280,7 @@ describe('a puzzle’s own fields and penalty, draft ↔ JSON', () => {
     const signal = draftToJson(labFor('signal')) as { puzzles: Record<string, unknown>[] };
     const never = { ...signal, puzzles: signal.puzzles.map((p) => without(p, 'fleetingFrom')) };
     const sync = loaded(bare).puzzles[0];
-    expect(sync?.fields).toEqual({ windowMs: null, style: 'button' });
+    expect(sync?.fields).toEqual({ cooling: false, windowMs: null, style: 'button' });
     expect(draftToJson(loaded(bare))).toEqual(bare);
     expect(loaded(never).puzzles[0]?.fields).toMatchObject({ fleetingFrom: null });
     // The schema's "off" for fleetingFrom is null, and so the file says it.

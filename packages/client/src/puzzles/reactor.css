@@ -1,0 +1,203 @@
+.puzzle-modal.station-modal .panel:has(.kalt) {
+  width: min(97vw, 123dvh, 1170px);
+  max-width: 100%;
+  padding: 5px;
+}
+.panel:has(.kalt) :is(.station-coach, .station-plate),
+.device:has(.kalt) :is(.device-screw, .device-plate, .device-purpose, .device-leds) {
+  display: none;
+}
+.device:has(.kalt) {
+  padding: 6px;
+  border-radius: 16px;
+  background: linear-gradient(#496175, #0b141f 9%, #1f3444);
+}
+.device:has(.kalt) .device-head:empty,
+.device:has(.kalt) .device-head:not(:has([role])) {
+  display: none;
+}
+.device:has(.kalt) .device-face {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 11px;
+}
+.kalt {
+  color: #ebf7ff;
+  background: #06131f;
+  font: 600 calc(16px * var(--text-scale))/1.35 var(--mono);
+  text-align: left;
+}
+.kalt-scene {
+  position: relative;
+  isolation: isolate;
+}
+.kalt-scene canvas {
+  width: 100%;
+  aspect-ratio: 1200/733;
+  display: block;
+}
+.kalt-id {
+  position: absolute;
+  left: 2%;
+  top: 3%;
+  font-size: calc(clamp(11px, 1.3vw, 16px) * var(--text-scale));
+  letter-spacing: 0.13em;
+  background: #06101eef;
+  border: 1px solid #385364;
+  border-radius: 6px;
+  padding: 0.3em 0.65em;
+}
+.kalt-id b {
+  margin-left: 1em;
+  color: #69f7e0;
+}
+.kalt-bank {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2%;
+  background: #00091680;
+}
+.kalt .kalt-bank button {
+  width: 26%;
+  padding: 1.6%;
+  display: grid;
+  justify-items: center;
+  gap: 0.45em;
+  background: linear-gradient(#1b3b50, #0a1a2a);
+  border: 2px solid #537084;
+  border-radius: 12px;
+  box-shadow: 0 10px 24px #020711aa;
+  opacity: 1;
+  color: #ffbe61;
+  font: bold calc(clamp(11px, 2.4vw, 25px) * var(--text-scale))/1.3 var(--mono);
+}
+.kalt-bank svg {
+  width: 90%;
+  display: block;
+}
+.kalt-bank b {
+  color: #eafaff;
+}
+.kalt .kalt-bank button[data-side='right'] {
+  color: #70d5ff;
+}
+.kalt .kalt-bank button:disabled:not([data-selected='true']) {
+  filter: brightness(0.58);
+}
+.kalt .kalt-bank button:is([data-selected='true'], :enabled:hover) {
+  border-color: #79ffef;
+  box-shadow: 0 0 24px #35f5df88;
+}
+.kalt-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 12px 2%;
+  background: linear-gradient(#13283a, #0b1724);
+  border-top: 1px solid #3c6171;
+  min-height: 77px;
+}
+.kalt-bar strong {
+  display: block;
+  color: #70efdf;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: calc(12px * var(--text-scale));
+  margin-bottom: 4px;
+}
+.kalt-bar em {
+  color: #ffb257;
+}
+.kalt-bar mark {
+  display: inline-block;
+  margin-left: 0.5em;
+  color: #ffce85;
+  background: #091622;
+  padding: 1px 5px;
+}
+.kalt-controls {
+  display: flex;
+  gap: 8px;
+}
+.kalt .kalt-controls button {
+  font: inherit;
+  white-space: nowrap;
+  min-height: 44px;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  padding: 8px 14px;
+  border: 1px solid #6590a4;
+  border-radius: 8px;
+  background: #1d3b51;
+  box-shadow: 0 3px #041321;
+  color: white;
+}
+.kalt .kalt-controls .big-button {
+  background: #96f7df;
+  color: #09232a;
+}
+.kalt .kalt-controls button:enabled:hover {
+  background: #327287;
+  color: white;
+}
+.kalt .kalt-controls button:disabled {
+  opacity: 0.64;
+}
+.kalt .sync-count {
+  position: absolute;
+  inset: auto 10% 12%;
+  width: auto;
+  height: auto;
+  background: #061322ee;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1em;
+}
+@media (max-width: 700px) {
+  .kalt-bar {
+    flex-wrap: wrap;
+    font-size: calc(14px * var(--text-scale));
+  }
+  .kalt-controls {
+    flex: 1;
+    justify-content: flex-end;
+  }
+  .kalt .kalt-controls button {
+    flex: 1;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .puzzle-modal.station-modal .panel:has(.kalt) {
+    width: min(97vw, 204dvh);
+  }
+  .kalt {
+    display: grid;
+    grid-template-columns: 65% 35%;
+    font-size: calc(13px * var(--text-scale));
+  }
+  .kalt-bar {
+    flex-flow: column;
+    justify-content: center;
+    padding: 6px;
+  }
+  .kalt-controls {
+    flex-wrap: wrap;
+    flex: 0;
+  }
+  .kalt .kalt-controls button {
+    padding: 5px;
+  }
+  .kalt .kalt-bank button {
+    font-size: calc(14px * var(--text-scale));
+  }
+}
+.device:has(.kalt) .device-strip {
+  display: none;
+}

@@ -200,3 +200,22 @@ describe('Blackout on the harness’s seeds', () => {
     expect(state.currentPuzzleIndex).toBe(5);
   });
 });
+
+it('only the spotter on the held camera plate sees the active patrol routes', () => {
+  function camera(index: number) {
+    const held = applyAction(arrivedAt(12, index), {
+      type: 'set-occupancy',
+      plates: ['kameraplatte'],
+      panels: [],
+    });
+    return standing(held, { plates: { kameraplatte: ['p1'] } });
+  }
+  expect(viewFor(camera(3), 'p1').map?.cameraPatrols).toBeUndefined();
+  const on = camera(4);
+  expect(viewFor(on, 'p1').map?.cameraPatrols?.map((p) => p.id)).toEqual([
+    'flurwache',
+    'laborwache',
+  ]);
+  expect(viewFor(on, 'p2').map?.cameraPatrols).toBeUndefined();
+  expect(viewFor(standing(on, {}), 'p1').map?.cameraPatrols).toBeUndefined();
+});

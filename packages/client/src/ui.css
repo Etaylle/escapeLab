@@ -51,6 +51,11 @@ body {
   background-size: 44px 44px;
 }
 
+/* Thin phosphor traces keep the small gauges and floor markings legible. */
+.app:has(.world-wrap) > .scanlines[data-world='blackout'] {
+  opacity: .27;
+}
+
 /* subtle CRT scanlines over everything */
 .scanlines {
   position: fixed;
