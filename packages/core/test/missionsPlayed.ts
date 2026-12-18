@@ -72,7 +72,7 @@ interface Roles {
  * consoles.
  */
 function rolesAt(def: PuzzleDef, crew: string[]): Roles {
-  const twoConsoles = moduleFor(def.type).consoles === 2;
+  const twoConsoles = moduleFor(def.type).consoles !== undefined;
   return {
     operator: 'p1',
     partner: twoConsoles ? 'p2' : null,
@@ -127,6 +127,12 @@ function openStation(state: GameState, def: PuzzleDef, at: number): GameState {
     book === undefined || reader === null
       ? delivered
       : openedBy(delivered, book, runner ?? reader, at);
+  if (moduleFor(def.type).consoles === 4) {
+    const stations = Object.fromEntries(['a', 'b', 'c', 'd'].map((side, i) =>
+      [side === 'a' ? def.id : `${def.id}/${side}`, [`p${i + 1}`]]));
+    const here = standing(readable, { stations });
+    return applyAction(here, { type: 'interact', playerId: operator, at });
+  }
   const consoleB = stationKey({ puzzleId: def.id, console: 'b' });
   const atB = partner === null ? {} : { [consoleB]: [partner] };
   const here = moduleFor(def.type).wholeCrew
@@ -237,6 +243,9 @@ function crewSees(
     views: {
       operator: openAt(atA),
       ...(atB === null ? {} : { partner: openAt(atB) }),
+      ...(atA.puzzle?.kind === 'transport' ? {
+        c: openAt(wireView(state, 'p3')), d: openAt(wireView(state, 'p4')),
+      } : {}),
       reader: openAt(atBook),
     },
     edgework: atA.edgework ?? atB?.edgework ?? atBook.edgework,
@@ -251,6 +260,7 @@ function crewSees(
 function inputsFor(moves: Move<PuzzleInput>[], roles: Roles, crew: string[], at: number): Action[] {
   const { operator, partner } = roles;
   const senders = (by: Move<PuzzleInput>['by']): string[] => {
+    if (by === 'c' || by === 'd') return [by === 'c' ? 'p3' : 'p4'];
     if (by === 'everyone') {
       return partner === null ? crew : [operator, partner];
     }
@@ -282,7 +292,7 @@ function atManuals(state: GameState, manuals: GameState['presence']['manuals']):
  */
 function movesIn(state: GameState, def: PuzzleDef, moves: Action[]): GameState {
   const { consoles, wholeCrew } = moduleFor(def.type);
-  if (wholeCrew || consoles === 2 || moves.length === 0) {
+  if (wholeCrew || consoles !== undefined || moves.length === 0) {
     return moves.reduce(applyAction, state);
   }
   const { manuals } = state.presence;
@@ -434,8 +444,12 @@ export function describeMissionsPlayed(missions: readonly Mission[]): void {
       if (def === undefined) {
         throw new Error(`${mission.id}: no station ${index}`);
       }
-      const state = openStation({ ...start, currentPuzzleIndex: index }, def, T0 + 1000);
+      let state = openStation({ ...start, currentPuzzleIndex: index }, def, T0 + 1000);
       const { reader } = rolesAt(def, crew);
+      if (moduleFor(def.type).consoles === 4 && reader) {
+        const book = mission.map.manuals.find((m) => m.puzzleIds.includes(def.id));
+        if (book) state = standing(state, { manuals: { [book.id]: [reader] } });
+      }
       for (const { id } of state.players) {
         const manual = viewFor(state, id).puzzle?.manual ?? null;
         const rules = id === reader ? moduleFor(def.type).manual(def) : null;

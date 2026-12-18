@@ -199,6 +199,7 @@ const wordsIn = (text: string): number =>
 
 /** What Betrieb has to say a fault costs: the def's seconds, or that nothing here costs time. */
 function costLine(type: string, penaltySec: number): RegExp {
+  if (type === 'transport') return /Ein Fehlversuch kostet keine Einsatzzeit\./;
   if (type === 'button-sync') {
     return /Die Überwachung meldet hier nichts: Kein (Druck|Hebel) kostet Einsatzzeit\./;
   }

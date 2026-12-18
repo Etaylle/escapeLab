@@ -63,7 +63,7 @@ const stationDefs = MODULES.filter((m) => m.type !== 'relay').map((m) => defOf(m
 describe('the registry', () => {
   it('has a way back from an emergency for every module with a clock', () => {
     const clocked = MODULES.filter((m) => 'dueAt' in m || 'elapse' in m).map((m) => m.type);
-    expect(clocked.sort()).toEqual(['access', 'button-sync', 'firewall', 'startup']);
+    expect(clocked.sort()).toEqual(['access', 'button-sync', 'firewall', 'startup', 'transport']);
     for (const type of clocked) {
       const found = MODULES.find((m) => m.type === type);
       expect(found !== undefined && 'resume' in found, `${type} has no resume`).toBe(true);

@@ -106,6 +106,7 @@ function puzzleOf(member: Member): PuzzleView {
 function play(room: Room, moves: Move<PuzzleInput>[], operator: Member, partner: Member): void {
   const by = { operator: [operator], partner: [partner], everyone: [operator, partner] };
   for (const move of moves) {
+    if (move.by === 'c' || move.by === 'd') throw new Error('Blackout has no four-console station');
     for (const member of by[move.by]) {
       room.act(member.playerId, { kind: 'puzzle-input', input: move.input });
     }

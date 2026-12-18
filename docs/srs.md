@@ -31,20 +31,20 @@ den Referenz Level „Blackout im Labor" und die Plattform, auf der er läuft.
 | M-5 | Eine Runde ist verloren, wenn die Zeit abläuft. |
 | M-6 | Das Spiel ist im Browser spielbar. |
 | M-7 | Es braucht weder Konto noch Installation. |
-| M-8 | Spielende können miteinander sprechen, über das Spiel oder nebeneinander. |
+| M-8 | Spielende können miteinander sprechen. |
 | M-9 | Ein Verbindungsabbruch beendet die Runde nicht. |
 
 ### Should — das, was das Spiel gut macht
 
 | ID | Anforderung |
 |---|---|
-| S-1 | Ein Tutorial übt die Mechaniken und führt in den Hauptlevel. |
-| S-2 | Der Einstieg erklärt sich im Spiel statt in einem Text. |
-| S-3 | Ein erster Erfolg zu zweit kommt vor dem ersten Handbuchrätsel. |
+| S-1 | Ein Tutorial |
+| S-2 |  |
+| S-3 |  |
 | S-4 | Räume unterscheiden sich sichtbar voneinander. |
 | S-5 | Figuren zeigen, was sie tun: tragen, sprechen, erschrecken, feiern. |
-| S-6 | Funksprüche haben eine Stimme. |
-| S-7 | Musik und Raumklang wachsen mit dem Druck. |
+| S-6 | Funksprüche mit einer Stimme. |
+| S-7 |  |
 | S-8 | Handbuchtexte sind Dokumente aus der Welt, keine Anweisungen an Spieler. |
 | S-9 | Notizen sind im Spiel möglich, auch während man liest oder ein Gerät bedient. |
 | S-10 | Es gibt drei Schwierigkeitsgrade. |
@@ -66,8 +66,8 @@ den Referenz Level „Blackout im Labor" und die Plattform, auf der er läuft.
 
 | ID | Ausschluss |
 |---|---|
-| W-1 | Konten, Login, Cloud-Hosting, bezahlte Dienste. |
-| W-2 | Ein Solo-Modus oder Gegeneinander. |
+| W-1 | Konten |
+| W-2 | Ein Einzelspieler Mode oder Gegeneinander. |
 | W-3 | Monetarisierung. |
 
 ## 4. Rahmenbedingungen

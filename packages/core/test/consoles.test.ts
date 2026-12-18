@@ -91,7 +91,7 @@ describe('stations with two consoles in the mission format', () => {
       /console b of station "kette" at 15,1 is not on a floor tile/,
     );
     expect(() => parseMission(withStations([AT_A, { ...AT_B, console: 'c' }, KABEL]))).toThrow(
-      /map\.stations\.1\.console/,
+      /two consoles/,
     );
   });
 });

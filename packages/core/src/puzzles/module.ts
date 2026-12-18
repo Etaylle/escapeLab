@@ -33,10 +33,11 @@ export type ManualBlock =
   | { kind: 'figure'; of: string; caption: string };
 
 /**
- * One of the two consoles of a station that is worked from two places. A
- * station with one console counts as console a.
+ * Station console identifiers in map and presence order. A single console counts as a.
  */
-export type ConsoleId = 'a' | 'b';
+export const CONSOLE_IDS = ['a', 'b', 'c', 'd'] as const;
+export type ConsoleId = (typeof CONSOLE_IDS)[number];
+export type PairId = 'a' | 'b';
 
 /** What a module gets to know when it sets up or takes a move. */
 export interface PuzzleContext {
@@ -57,10 +58,10 @@ export interface PuzzleContext {
   /** the console the move comes from: 'a' at a station with one; null in `init` and emergencies */
   console: ConsoleId | null;
   /**
-   * ids of the players at each console of a station with two, from presence;
-   * both empty at a station with one, in `init` and in emergencies
+   * ids at each console of a multi-console station, from presence. Empty for
+   * a single console, in `init` and in emergencies
    */
-  atConsoles: Record<ConsoleId, string[]>;
+  atConsoles: Record<PairId, string[]> & Partial<Record<'c' | 'd', string[]>>;
   /**
    * ids of the players at an open manual object covering the station, from
    * presence — the mover too, if they stand at one; empty in `init` and in
@@ -88,29 +89,29 @@ export interface Viewer {
   /** standing at a manual object that covers this station */
   reading: boolean;
   /**
-   * the console they stand at: 'a' at a station with one, 'a' or 'b' at a
-   * station with two; null for readers, bystanders and the spectator
+   * the console they stand at, or null for readers, bystanders and the spectator
    */
   console: ConsoleId | null;
 }
 
 /**
- * The open puzzle as the crew sees it: at the station (at console a where
- * there are two), at console b, and at a manual object covering it.
+ * The open puzzle from each available console and a manual object.
  */
 export interface Perspectives<View> {
   operator: View;
-  /** only at a station with two consoles */
+  /** second console of a multi-console station */
   partner?: View;
+  c?: View;
+  d?: View;
   reader: View;
 }
 
 /**
- * One input for the crew: sent by a player at the station (at console a
- * where there are two), by the player at console b, or by every player there.
+ * Senders at consoles A and B are operator and partner. Four-console
+ * stations also use c and d. A synchronized input comes from everyone.
  */
 export interface Move<Input> {
-  by: 'operator' | 'partner' | 'everyone';
+  by: 'operator' | 'partner' | 'c' | 'd' | 'everyone';
   input: Input;
 }
 
@@ -292,11 +293,11 @@ export interface PuzzleModule<
    */
   readonly fields: readonly FieldSpec[];
   /**
-   * 2 for a station with two consoles, a and b, in different places: the
+   * For stations with two or four consoles in different places: the
    * open puzzle is one instance, each console shows its own part of it and
    * takes inputs. Left out for a station with one console.
    */
-  readonly consoles?: 2;
+  readonly consoles?: 2 | 4;
   /**
    * The line engraved in the head of each of the station's consoles: what the machine there
    * does, its machine named as the sentence's subject („Das Prüfpult misst die Spannung des

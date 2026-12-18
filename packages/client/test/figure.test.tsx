@@ -34,6 +34,7 @@ const SAYS: Record<string, RegExp> = {
   servers: /^Dienste und Rack: 6 Kästen .*Pfeil von jeder Abhängigkeit.*Rack mit 6 Einschüben/,
   access: /^Terminal und Tokengerät: links ein Bildschirm mit Türliste.*rechts ein Tokengerät/,
   startup: /^Terminal und Schaltfeld: links ein Bildschirm mit Skriptzeilen.*LED-Leiter/,
+  transport: /^Kern auf einer Schiene mit zwei Schotten/,
   firewall: /^Sperrpult und Analysepult: links 5 Leitungen.*rechts dieselben 5 Leitungen/,
 };
 

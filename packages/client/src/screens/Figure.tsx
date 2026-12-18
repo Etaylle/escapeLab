@@ -1123,6 +1123,18 @@ const DRAWINGS: Record<
       'Tastenreihe, rechts ein Tokengerät mit Kontozeile, Token und Balken',
     draw: Access,
   },
+  transport: {
+    label: 'Kern auf einer Schiene mit zwei Schotten und einer Zielaufnahme',
+    draw: () => (
+      <g strokeWidth={2}>
+        <path d="M32 110H180V30H342 M32 100H170V20H342" />
+        <path d="M140 90V120H150V90Z M212 10V40H222V10Z" {...TINT} />
+        <circle cx="32" cy="105" r="15" {...TINT} />
+        <circle cx="32" cy="105" r="6" {...GLOW} />
+        <circle cx="342" cy="25" r="17" />
+      </g>
+    ),
+  },
   firewall: {
     label:
       'Sperrpult und Analysepult: links 5 Leitungen mit Punkten zum Kern und einer Sperre ' +

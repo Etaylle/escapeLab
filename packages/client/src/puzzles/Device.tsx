@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { moduleFor, type ConsoleId, type PuzzleView } from '@escapelab/core';
+import { moduleFor, type PuzzleView } from '@escapelab/core';
 import { useGlyph } from '../input/glyphs.js';
 import { NotepadContext } from '../noting.js';
 import type { Refusal } from '../ws.js';
@@ -230,7 +230,6 @@ export function Device(props: DeviceProps) {
   );
 }
 
-const OTHER: Record<ConsoleId, ConsoleId> = { a: 'b', b: 'a' };
 
 /** The station module behind an open puzzle; none for the relay, which never stands at one. */
 function stationModule(puzzle: PuzzleView) {
@@ -248,7 +247,7 @@ export function partnerLed(puzzle: PuzzleView, intercom: ReadonlySet<string>): D
   if (stationModule(puzzle)?.consoles !== 2 || puzzle.console === null) {
     return null;
   }
-  const where = consoleName(OTHER[puzzle.console]);
+  const where = consoleName(puzzle.console === 'a' ? 'b' : 'a');
   const partner = puzzle.atOtherConsole;
   if (partner === null) {
     return { tone: 'off', label: 'PARTNER', detail: `niemand an ${where}` };
@@ -268,14 +267,14 @@ export function deviceOf(
   puzzle: PuzzleView,
   intercom: ReadonlySet<string>,
 ): Omit<DeviceProps, 'children' | 'alarms' | 'solved' | 'press'> {
-  const twoConsoles = stationModule(puzzle)?.consoles === 2;
+  const lettered = stationModule(puzzle)?.consoles !== undefined;
   const partner = partnerLed(puzzle, intercom);
   return {
     kind: puzzle.kind,
     paragraph: `§${puzzle.index + 1}`,
     title: puzzle.title,
     tag:
-      twoConsoles && puzzle.console !== null ? consoleName(puzzle.console).toUpperCase() : null,
+      lettered && puzzle.console !== null ? consoleName(puzzle.console).toUpperCase() : null,
     plate: puzzle.plate,
     leds: partner === null ? [] : [partner],
   };

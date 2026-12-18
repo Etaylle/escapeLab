@@ -61,7 +61,12 @@ function without(object: Record<string, unknown>, key: string): Record<string, u
 function labFor(type: StationType): Draft {
   const puzzle = newPuzzle(type, []);
   const blank = newDraft();
-  const stations = twoConsoles(type)
+  const four = moduleFor(type).consoles === 4;
+  const stations = four
+    ? (['a','b','c','d'] as const).map((console, i) => ({
+        puzzleId: puzzle.id, x: (i % 2 ? 9 : 2) + (i < 2 ? 0 : 1), y: i < 2 ? 1 : 5, console,
+      }))
+    : twoConsoles(type)
     ? [
         { puzzleId: puzzle.id, x: 2, y: 3, console: 'a' as const },
         { puzzleId: puzzle.id, x: 9, y: 3, console: 'b' as const },
@@ -77,6 +82,7 @@ function labFor(type: StationType): Draft {
   };
   return {
     ...blank,
+    players: four ? { min: 4, max: 4 } : blank.players,
     title: `Probe ${type}`,
     puzzles: [puzzle],
     map: {
@@ -89,10 +95,11 @@ function labFor(type: StationType): Draft {
       spawns: [
         { x: 1, y: 1 },
         { x: 1, y: 2 },
+        ...(four ? [{x: 1,y: 3},{x: 1,y: 4}] : []),
       ],
       stations,
       manuals: moduleFor(type).wholeCrew ? [] : [book],
-      edgeworkSign: { x: 10, y: 1 },
+      edgeworkSign: { x: 10, y: four ? 2 : 1 },
       // An Anlaufsteuerung wants its duct, from beside console a to beside console b.
       ...(type === 'startup'
         ? { conduits: [{ puzzleId: puzzle.id, tiles: ductRow(4, 2, 9) }] }
@@ -154,7 +161,8 @@ describe('a new draft', () => {
   });
 
   it('offers every module that stands at a station, and no relay', () => {
-    expect(STATION_TYPES).toHaveLength(15);
+    expect(STATION_TYPES).toHaveLength(16);
+    expect(STATION_TYPES).toContain('transport');
     expect(STATION_TYPES).toContain('servers');
     expect(STATION_TYPES).toContain('access');
     expect(STATION_TYPES).toContain('startup');

@@ -1,10 +1,10 @@
-import { noteSpot, type DecorKind } from '@escapelab/core';
+import { noteSpot, type ConsoleId, type DecorKind } from '@escapelab/core';
 import {
   defaultFields,
   freeId,
   newPuzzle,
   SOURCE_NAMES,
-  twoConsoles,
+  consoleIds,
   type Draft,
   type DraftMap,
   type DraftPanel,
@@ -81,7 +81,7 @@ export type Pending = { kind: 'spot'; source: number } | { kind: 'dropoff'; item
  */
 export interface ToolChoice {
   puzzleId: string | null;
-  console: 'a' | 'b' | null;
+  console: ConsoleId | null;
   decor: DecorKind;
   variant: number | null;
 }
@@ -288,7 +288,7 @@ export function stationTarget(draft: Draft, chosen: string | null): DraftPuzzle 
   }
   const missing = (p: DraftPuzzle): boolean => {
     const spots = draft.map.stations.filter((s) => s.puzzleId === p.id);
-    return twoConsoles(p.type) ? spots.length < 2 : spots.length === 0;
+    return spots.length < (consoleIds(p.type).length || 1);
   };
   return draft.puzzles.find(missing) ?? draft.puzzles[0];
 }
@@ -297,14 +297,16 @@ export function stationTarget(draft: Draft, chosen: string | null): DraftPuzzle 
 export function stationConsole(
   draft: Draft,
   puzzleId: string,
-  chosen: 'a' | 'b' | null,
-): 'a' | 'b' {
-  if (chosen !== null) {
+  chosen: ConsoleId | null,
+): ConsoleId {
+  const type = draft.puzzles.find((p) => p.id === puzzleId)?.type;
+  const ids = type ? consoleIds(type) : [];
+  if (chosen !== null && ids.includes(chosen)) {
     return chosen;
   }
-  const has = (console: 'a' | 'b'): boolean =>
+  const has = (console: ConsoleId): boolean =>
     draft.map.stations.some((s) => s.puzzleId === puzzleId && s.console === console);
-  return has('a') && !has('b') ? 'b' : 'a';
+  return ids.find((id) => !has(id)) ?? 'a';
 }
 
 function placeStation(draft: Draft, at: Tile, choice: ToolChoice): Placement {
@@ -312,7 +314,7 @@ function placeStation(draft: Draft, at: Tile, choice: ToolChoice): Placement {
   if (puzzle === undefined) {
     return { draft, selection: null, note: 'Erst ein Rätsel anlegen (Reiter „Rätsel").' };
   }
-  const console = twoConsoles(puzzle.type)
+  const console = consoleIds(puzzle.type).length
     ? stationConsole(draft, puzzle.id, choice.console)
     : null;
   const station: DraftStation = {
@@ -707,10 +709,12 @@ export function retype(draft: Draft, index: number, type: StationType): Draft {
   if (puzzle === undefined || puzzle.type === type) {
     return draft;
   }
-  const two = twoConsoles(type);
+  const ids = consoleIds(type);
   const mine = draft.map.stations.filter((s) => s.puzzleId === puzzle.id);
-  const kept: DraftStation[] = two
-    ? mine.map((s, i) => ({ ...s, console: s.console ?? (i === 0 ? 'a' : 'b') }))
+  const kept: DraftStation[] = ids.length
+    ? mine.slice(0, ids.length).map((s, i) => ({
+        ...s, console: s.console && ids.includes(s.console) ? s.console : (ids[i] ?? 'a'),
+      }))
     : mine.slice(0, 1).map((s) => {
         const one = { ...s };
         delete one.console;

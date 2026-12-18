@@ -12,7 +12,7 @@ import {
   DECOR_NAMES,
   ROOM_KIND_NAMES,
   SOURCE_NAMES,
-  twoConsoles,
+  consoleIds,
   type Draft,
   type DraftSource,
   type Tile,
@@ -226,18 +226,18 @@ function StationForm({ index, props }: { index: number; props: ThingProps }) {
     return null;
   }
   const puzzle = draft.puzzles.find((p) => p.id === station.puzzleId);
-  const two = puzzle !== undefined && twoConsoles(puzzle.type);
+  const ids = puzzle ? consoleIds(puzzle.type) : [];
   const set = (next: typeof station): void =>
     onChange(withMap(draft, { stations: replaceAt(draft.map.stations, index, next) }));
   const forPuzzle = (puzzleId: string): void => {
     const next = draft.puzzles.find((p) => p.id === puzzleId);
     const { console: letter, ...rest } = station;
-    const lettered = next !== undefined && twoConsoles(next.type);
+    const lettered = next !== undefined && consoleIds(next.type).length > 0;
     set(lettered ? { ...rest, puzzleId, console: letter ?? 'a' } : { ...rest, puzzleId });
   };
   return (
     <Shell
-      title={two ? `Station, Pult ${(station.console ?? 'a').toUpperCase()}` : 'Station'}
+      title={ids.length ? `Station, Pult ${(station.console ?? 'a').toUpperCase()}` : 'Station'}
       props={props}
     >
       <SelectField
@@ -247,15 +247,12 @@ function StationForm({ index, props }: { index: number; props: ThingProps }) {
         onChange={forPuzzle}
         issues={messagesAt(validation, `map.stations.${index}.puzzleId`)}
       />
-      {two && (
+      {ids.length > 0 && (
         <SelectField
           label="Pult"
           value={station.console ?? 'a'}
-          choices={[
-            { value: 'a', label: 'A' },
-            { value: 'b', label: 'B' },
-          ]}
-          onChange={(letter) => set({ ...station, console: letter === 'b' ? 'b' : 'a' })}
+          choices={ids.map((value) => ({ value, label: value.toUpperCase() }))}
+          onChange={(letter) => set({ ...station, console: ids.find((id) => id === letter) ?? 'a' })}
         />
       )}
     </Shell>

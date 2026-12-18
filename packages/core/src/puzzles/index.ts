@@ -15,6 +15,7 @@ import { circuitModule } from './circuit.js';
 import { serversModule } from './servers.js';
 import { accessModule } from './access.js';
 import { startupModule } from './startup.js';
+import { transportModule } from './transport.js';
 import { firewallModule } from './firewall.js';
 
 /**
@@ -38,6 +39,7 @@ const STATION_MODULES = [
   accessModule,
   startupModule,
   firewallModule,
+  transportModule,
 ] as const;
 
 /** Every module the game knows: the stations and the relay, which only runs as an emergency. */

@@ -1,3 +1,4 @@
+import { CONSOLE_IDS } from './puzzles/module.js';
 import { z } from 'zod';
 import { chatSchema } from './chat.js';
 import { conduitIssues } from './conduits.js';
@@ -178,7 +179,7 @@ export const mapDefSchema = z.object({
         puzzleId: z.string().min(1),
         x: coord,
         y: coord,
-        console: z.enum(['a', 'b']).optional(),
+        console: z.enum(CONSOLE_IDS).optional(),
       }),
     )
     .min(1),
@@ -609,7 +610,15 @@ function checkStations(check: MapCheck, stations: PuzzleDef[]): void {
     if (spots.length === 0) {
       continue;
     }
-    if (moduleFor(puzzle.type).consoles === 2) {
+    if (moduleFor(puzzle.type).consoles === 4) {
+      if (spots.length !== 4 || CONSOLE_IDS.some((id) => !spots.some((s) => s.console === id))) {
+        issue(`map: puzzle "${puzzle.id}" requires four consoles a, b, c and d`);
+      } else {
+        for (const [i, a] of spots.entries()) {
+          for (const b of spots.slice(i + 1)) checkDistance(issue, puzzle.id, a, b);
+        }
+      }
+    } else if (moduleFor(puzzle.type).consoles === 2) {
       checkConsoles(issue, puzzle.id, spots);
     } else {
       checkOneConsole(issue, puzzle.id, spots);
@@ -635,10 +644,14 @@ function checkConsoles(issue: MapCheck['issue'], puzzleId: string, spots: Statio
     );
     return;
   }
+  checkDistance(issue, puzzleId, a, b);
+}
+
+function checkDistance(issue: MapCheck['issue'], puzzleId: string, a: StationDef, b: StationDef): void {
   const apart = Math.hypot(a.x - b.x, a.y - b.y);
   if (apart <= CONSOLES_APART) {
     issue(
-      `map: consoles a and b of station "${puzzleId}" at ${a.x},${a.y} and ${b.x},${b.y} ` +
+      `map: consoles ${a.console} and ${b.console} of station "${puzzleId}" at ${a.x},${a.y} and ${b.x},${b.y} ` +
         `stand ${Number(apart.toFixed(1))} tiles apart — put them more than ` +
         `${CONSOLES_APART} apart, so nobody is counted at both`,
     );
@@ -1199,7 +1212,19 @@ function checkReachable(
   const { wholeCrew, usesEdgework, consoles } = moduleFor(puzzle.type);
   const someone = (spot: Spot): boolean => reach.some((tiles) => canStandAt(tiles, spot));
   const [station] = spots;
-  if (consoles === 2) {
+  if (consoles === 4) {
+    // A player who has reached a console cannot also hold a plate for the others.
+    // Try all arrival orders, recalculating plate access for the remaining crew.
+    const assign = (players: Spot[], pending: Spot[]): boolean => {
+      if (!pending.length) return true;
+      return reachability(map, players, solved).some((tiles, i) =>
+        pending.some((spot, j) => canStandAt(tiles, spot) &&
+          assign(players.filter((_, k) => k !== i), pending.filter((_, k) => k !== j))));
+    };
+    if (crew.length !== 4 || (spots.length === 4 && !assign(crew, spots))) {
+      issue(`map: four distinct players must reach the consoles of "${puzzle.id}" ${when}`);
+    }
+  } else if (consoles === 2) {
     checkConsoleReach(issue, { reach, when }, puzzle.id, spots);
   } else if (
     station !== undefined &&

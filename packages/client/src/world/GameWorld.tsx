@@ -370,6 +370,8 @@ function onKeyDown(loop: Loop, e: KeyboardEvent, setWheel: SetWheel, held: HeldK
     return;
   }
   const key = e.key.toLowerCase();
+  // The carrier's three number keys enter its code, never quick-chat phrases.
+  if (loop.live.current.station?.kind === 'transport' && /^[123]$/.test(key)) return;
   const onSlot = (loop.live.current.wheel?.slotOf ?? null) !== null;
   if (onSlot && pressChatDigit(loop, key, e, setWheel)) {
     return;

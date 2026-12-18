@@ -3,7 +3,7 @@ import { fail } from '../errors.js';
 import { shuffle, type Rng } from '../rng.js';
 import {
   commonDefShape,
-  type ConsoleId,
+  type PairId as ConsoleId,
   type ManualBlock,
   type Move,
   type PuzzleModule,
@@ -617,7 +617,7 @@ export const signalModule: PuzzleModule<SignalDef, SignalState, SignalInput, Sig
   },
 
   apply(def, state, input, playerId, ctx) {
-    if (ctx.console === null) {
+    if (ctx.console !== 'a' && ctx.console !== 'b') {
       fail('Eingabe nur am Pult.');
     }
     const sign = signPressed(def, input, ctx.console);
@@ -658,7 +658,7 @@ export const signalModule: PuzzleModule<SignalDef, SignalState, SignalInput, Sig
   view(def, state, viewer) {
     const sends = sendingConsole(state.stage);
     const sequence = sequenceNow(state);
-    const at = viewer.operating ? viewer.console : null;
+    const at = viewer.operating && (viewer.console === 'a' || viewer.console === 'b') ? viewer.console : null;
     const role = roleOf(at, sends);
     const audience = viewer.playerId === null;
     const grey = greyIn(def, state.stage);

@@ -1131,7 +1131,7 @@ const STATION_LOOKS: Readonly<Record<StationStatus, StationLook>> = {
 };
 
 /** A console's letter, on a disc over the monitor's top-right corner. */
-const CONSOLE_LETTERS: Readonly<Record<ConsoleId, string>> = { a: 'A', b: 'B' };
+const CONSOLE_LETTERS: Readonly<Record<ConsoleId, string>> = { a: 'A', b: 'B', c: 'C', d: 'D' };
 const BADGE_X = 0.31;
 const BADGE_Y = -0.37;
 const BADGE_R = 0.12;

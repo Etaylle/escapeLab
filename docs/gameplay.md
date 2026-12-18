@@ -574,6 +574,22 @@ tokens on the room's timers — in an order that is not the file's (east, west, 
 each card from its Ausgabefach to its slot and leaves through the Schleuse. No walkthrough group
 plays it yet, and no human crew has: its time limit and the patrols' numbers are a first setting.
 
+## Kerntransport
+
+Select **Kerntransport** for an untimed four-player drill. Each player opens the
+console ahead of them. The fourth connection starts the carrier automatically.
+
+1. At the first gate, copy the three digits on your own console. Type them or tap
+   the number keys. The third digit sends the code. Wrong codes can be retried.
+2. At the second gate, pass your code to the next console by voice or **Funken**
+   (A → B → C → D → A). Enter the code from the previous console.
+3. At the reactor, press **Andocken** together within five seconds of the first
+   press. A missed window resets just this step. Leave through the south exit.
+
+The server clock drives the approach and passage through each gate. Four approvals
+release the carrier. If anyone closes a panel, walks away or disconnects, travel
+pauses until four different crew members have their consoles open again.
+
 ## The first win
 
 Both missions open on a main switch the whole crew throws together, and Blackout ends on a

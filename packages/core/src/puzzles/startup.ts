@@ -336,7 +336,7 @@ function caughtUp(def: StartupDef, state: StartupState, at: number): StartupStat
 
 /** Whether somebody besides `playerId` stands at console `side`. */
 const manned = (ctx: PuzzleContext, side: ConsoleId, playerId: string): boolean =>
-  ctx.atConsoles[side].some((id) => id !== playerId);
+  (ctx.atConsoles[side] ?? []).some((id) => id !== playerId);
 
 /** What a `zeige` line of the log opens on: the terminal's prompt reads it (client). */
 export const SHOWN_PREFIX = 'zeige: ';

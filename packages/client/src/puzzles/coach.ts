@@ -73,6 +73,7 @@ const LINES = {
   'access-token': 'Konto und Token ablesen, solange der Balken läuft.',
   'startup-terminal': 'Die helle Zeile unter dem Kopf nennt immer den nächsten Schritt.',
   'startup-board': 'Leuchten ansagen, dann auf das FENSTER der Leiter warten.',
+  transport: 'Die Fahrt startet, sobald alle vier Pulte offen sind.',
   'firewall-gate': {
     touch: 'Leitung antippen, SPERREN nimmt deren unterstes Paket heraus.',
     mouse: 'Leitung anklicken, SPERREN nimmt deren unterstes Paket heraus.',

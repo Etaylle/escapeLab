@@ -1576,7 +1576,12 @@ export function GameScreen(props: Props) {
   useReaderHearsSolve(view, station !== null);
   const sheets = useSheets(open);
   const pad = useNotepad(roomCode, view.you.id, open);
-  const closeModal = (): void => open.set(NOTHING_OVER);
+  const closeModal = (): void => {
+    if (open.station?.kind === 'transport' && open.station.console !== null) {
+      send({ kind: 'puzzle-input', input: { action: 'leave' } });
+    }
+    open.set(NOTHING_OVER);
+  };
   const menu = usePause();
   useScreenKeys(open, pad.toggle, [panel, sheets.reading, sheets.note], closeModal, menu);
   // Until the click of the cold open the strip keeps quiet: the opener has the banner.
