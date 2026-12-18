@@ -1,6 +1,6 @@
 import { startsClosed, type ManualDef, type MapDef } from './mission.js';
 import type { PuzzleDef } from './puzzles/index.js';
-import type { ConsoleId } from './puzzles/module.js';
+import { CONSOLE_IDS, type ConsoleId } from './puzzles/module.js';
 import { tileKey, walkable, type Spot } from './reach.js';
 import { drawnOf, restsIn, stationCount } from './rotation.js';
 import type { GameState } from './state.js';
@@ -15,10 +15,10 @@ type StationSpot = Pick<MapDef['stations'][number], 'puzzleId' | 'console'>;
 
 /**
  * What presence keys a station spot by: the puzzle id for a station with
- * one console and for console a, `<puzzleId>/b` for console b.
+ * one console and for console a, a slash and the letter appended for the rest.
  */
 export function stationKey(spot: StationSpot): string {
-  return spot.console === 'b' ? `${spot.puzzleId}/b` : spot.puzzleId;
+  return !spot.console || spot.console === 'a' ? spot.puzzleId : `${spot.puzzleId}/${spot.console}`;
 }
 
 export function platePressed(state: GameState, plateId: string): boolean {
@@ -210,25 +210,21 @@ export function emergenciesDue(state: GameState): boolean {
   );
 }
 
-/** Players at the station of `puzzleId`, at either console: while it is open, they work it. */
+/** Players at the station of `puzzleId`, at any console: while it is open, they work it. */
 export function operatorsOf(state: GameState, puzzleId: string): string[] {
-  const atA = state.presence.stations[stationKey({ puzzleId })] ?? [];
-  const atB = state.presence.stations[stationKey({ puzzleId, console: 'b' })] ?? [];
-  return [...new Set([...atA, ...atB])];
+  const players = CONSOLE_IDS.flatMap(
+    (console) => state.presence.stations[stationKey({ puzzleId, console })] ?? [],
+  );
+  return [...new Set(players)];
 }
 
 /**
- * The console `playerId` stands at by the station of `puzzleId`: 'a' at a
- * station with one console, 'a' or 'b' at one with two; null away from it.
- * Somebody in reach of both consoles at once counts as at console a.
+ * First console in letter order within reach of `playerId`, or null away from the station.
  */
 export function consoleOf(state: GameState, puzzleId: string, playerId: string): ConsoleId | null {
   const at = (spot: StationSpot): boolean =>
     state.presence.stations[stationKey(spot)]?.includes(playerId) === true;
-  if (at({ puzzleId })) {
-    return 'a';
-  }
-  return at({ puzzleId, console: 'b' }) ? 'b' : null;
+  return CONSOLE_IDS.find((console) => at({ puzzleId, console })) ?? null;
 }
 
 /** Whether a manual object can be read: always, unless it is a locker or cabinet not yet opened. */

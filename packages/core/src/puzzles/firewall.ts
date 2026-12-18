@@ -5,7 +5,7 @@ import { mulberry32, shuffle, type Rng } from '../rng.js';
 import {
   commonDefShape,
   type ApplyResult,
-  type ConsoleId,
+  type PairId as ConsoleId,
   type ManualBlock,
   type Move,
   type Perspectives,

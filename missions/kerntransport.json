@@ -1,0 +1,74 @@
+{
+  "id": "kerntransport",
+  "title": "Kerntransport",
+  "subtitle": "Versuchsbetrieb für vier · Zwei Schotte, ein schwebender Kern und ein gemeinsamer Countdown. Ohne Zeitlimit.",
+  "listOrder": 26,
+  "players": { "min": 4, "max": 4 },
+  "order": "free",
+  "lit": true,
+  "timeLimitSec": 0,
+  "maxAlarms": null,
+  "story": {
+    "intro": "Leitstand KT-04. Die Fahrt zum Reaktor beginnt, sobald alle vier Pulte offen sind. Zwei Schotte sichern den Weg. Zum Andocken müssen alle vier Pulte gleichzeitig freigeben.",
+    "win": "Kern angedockt. Beide Schotte sind dicht, der Leitstand ist geräumt. Die Anlage ist abgenommen.",
+    "lose": "Versuch abgebrochen. Der Kern liegt gesichert im Träger."
+  },
+  "map": {
+    "tiles": [
+      "#####################",
+      "#...................#",
+      "#...................#",
+      "#...................#",
+      "#...................#",
+      "#...................#",
+      "#...................#",
+      "#...................#",
+      "#...................#",
+      "#...................#",
+      "##########.##########",
+      "##########.##########",
+      "#####################"
+    ],
+    "spawns": [
+      { "x": 2, "y": 5 },
+      { "x": 7, "y": 5 },
+      { "x": 13, "y": 5 },
+      { "x": 18, "y": 5 }
+    ],
+    "stations": [
+      { "puzzleId": "traeger", "console": "a", "x": 2, "y": 4 },
+      { "puzzleId": "traeger", "console": "b", "x": 7, "y": 4 },
+      { "puzzleId": "traeger", "console": "c", "x": 13, "y": 4 },
+      { "puzzleId": "traeger", "console": "d", "x": 18, "y": 4 }
+    ],
+    "manuals": [
+      {
+        "id": "lastplan",
+        "kind": "chart",
+        "label": "TRANSPORTPLAN",
+        "puzzleIds": ["traeger"],
+        "spots": [{ "x": 8, "y": 9 }]
+      }
+    ],
+    "labels": [{ "x": 10, "y": 7, "text": "LEITSTAND", "kind": "reactor" }],
+    "decor": [
+      { "x": 1, "y": 1, "kind": "rack" },
+      { "x": 2, "y": 1, "kind": "rack", "variant": 1 },
+      { "x": 5, "y": 1, "kind": "pipes" },
+      { "x": 6, "y": 1, "kind": "generator" },
+      { "x": 9, "y": 1, "kind": "cables" },
+      { "x": 10, "y": 1, "kind": "core" },
+      { "x": 11, "y": 1, "kind": "cables", "variant": 2 },
+      { "x": 14, "y": 1, "kind": "generator" },
+      { "x": 15, "y": 1, "kind": "pipes" },
+      { "x": 18, "y": 1, "kind": "rack", "variant": 2 },
+      { "x": 19, "y": 1, "kind": "rack" },
+      { "x": 1, "y": 4, "kind": "desk" },
+      { "x": 6, "y": 4, "kind": "desk", "variant": 1 },
+      { "x": 14, "y": 4, "kind": "desk", "variant": 2 },
+      { "x": 19, "y": 4, "kind": "desk", "variant": 3 }
+    ],
+    "exit": { "x": 10, "y": 11 }
+  },
+  "puzzles": [{ "type": "transport", "id": "traeger", "title": "Kerntransport" }]
+}

@@ -63,7 +63,7 @@ export interface RunEvent {
  * who knows the edgework.
  */
 export interface Presence {
-  /** players at each station spot, by `stationKey`: the puzzle id, `<puzzleId>/b` at console b */
+  /** players at each station spot, by `stationKey`: the puzzle id, suffixed /b, /c or /d after A */
   stations: Record<string, string[]>;
   /** players at each manual object, by its id */
   manuals: Record<string, string[]>;

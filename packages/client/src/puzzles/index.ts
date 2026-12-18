@@ -15,6 +15,7 @@ import { CircuitPanel, circuitSounds } from './CircuitPanel.js';
 import { ServersPanel, serversSounds } from './ServersPanel.js';
 import { AccessList, AccessPanel, accessSounds } from './AccessPanel.js';
 import { StartupPanel, startupSounds } from './StartupPanel.js';
+import { TransportPanel, transportSounds } from './TransportPanel.js';
 import { FirewallPanel, firewallSounds } from './FirewallPanel.js';
 import type { MissionTime } from '../clock.js';
 import type { Refusal } from '../ws.js';
@@ -71,6 +72,7 @@ export const PANELS: { [K in PuzzleKind]: Panel<K> } = {
   servers: ServersPanel,
   access: AccessPanel,
   startup: StartupPanel,
+  transport: TransportPanel,
   firewall: FirewallPanel,
 };
 
@@ -96,6 +98,7 @@ export const SOUNDS: { [K in PuzzleKind]?: ChangeSoundsOf<K> } = {
   servers: serversSounds,
   access: accessSounds,
   startup: startupSounds,
+  transport: transportSounds,
   firewall: firewallSounds,
 };
 

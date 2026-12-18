@@ -162,11 +162,10 @@ export function machineOf(type: PuzzleDef['type']): { name: string; type: string
 }
 
 /**
- * Every type that stands at a station, in the registry's order: the relay runs only as an
- * emergency.
+ * Every station the two-player training crew can operate. Four-console drills have their own lab.
  */
 export function stationTypes(): PuzzleDef['type'][] {
-  return MODULES.map((m) => m.type).filter((type): type is PuzzleDef['type'] => type !== 'relay');
+  return MODULES.map((m) => m.type).filter((type): type is PuzzleDef['type'] => type !== 'relay' && moduleFor(type).consoles !== 4);
 }
 
 /** Where the bay of the `n`-th station has its top left tile. */

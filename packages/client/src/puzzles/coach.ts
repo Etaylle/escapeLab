@@ -71,6 +71,7 @@ const LINES = {
     mouse: 'Schreiben oder klicken: login, status, freigeben — Token: Pult B.',
   },
   'access-token': 'Konto und Token ablesen, solange der Balken läuft.',
+  transport: 'Die Fahrt startet, sobald alle vier Pulte offen sind.',
   'startup-terminal': {
     touch: 'Tippen: zeige, setze, start — Leuchten am Gegenpult.',
     mouse: 'Schreiben: zeige, setze, start — Leuchten am Gegenpult.',

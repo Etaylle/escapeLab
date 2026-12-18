@@ -77,6 +77,7 @@ describe('GET /missions', () => {
       ['blackout', undefined],
       ['systemcheck', undefined],
       ['uebungshalle', undefined],
+      ['kerntransport', undefined],
       ['kettenreaktion', 'prototype'],
       ['doppelschicht', 'prototype'],
     ]);

@@ -1023,7 +1023,7 @@ export function hasClock(mission: Pick<Mission, 'timeLimitSec'>): boolean {
  */
 function presentAtConsoles(state: GameState, from: ConsoleId | null): PuzzleContext['atConsoles'] {
   const open = state.mission.puzzles[state.currentPuzzleIndex];
-  if (from === null || open === undefined || moduleFor(open.type).consoles !== 2) {
+  if (from === null || open === undefined || moduleFor(open.type).consoles === undefined) {
     return { a: [], b: [] };
   }
   return consolesManned(state, open);
@@ -1031,10 +1031,16 @@ function presentAtConsoles(state: GameState, from: ConsoleId | null): PuzzleCont
 
 /** Who stands at each console of the station of `def`, by presence. */
 function consolesManned(state: GameState, def: PuzzleDef): PuzzleContext['atConsoles'] {
-  const at = (console: ConsoleId): string[] => [
-    ...(state.presence.stations[stationKey({ puzzleId: def.id, console })] ?? []),
-  ];
-  return { a: at('a'), b: at('b') };
+  const four = moduleFor(def.type).consoles === 4;
+  const at = (console: ConsoleId): string[] => {
+    const ids = state.presence.stations[stationKey({ puzzleId: def.id, console })] ?? [];
+    // A disconnected avatar can hold a plate, but cannot tend a live transport.
+    return four ? ids.filter((id) => state.players.some((p) => p.id === id && p.connected)) : [...ids];
+  };
+  return {
+    a: at('a'), b: at('b'),
+    ...(four ? { c: at('c'), d: at('d') } : {}),
+  };
 }
 
 /**
@@ -2029,7 +2035,7 @@ function clocked(state: GameState, at: number): GameState {
  */
 function creditWorkers(state: GameState, def: PuzzleDef, playerId: string | null): GameState {
   const own = playerId === null ? [] : [playerId];
-  const workers = moduleFor(def.type).consoles === 2 ? operatorsOf(state, def.id) : own;
+  const workers = moduleFor(def.type).consoles !== undefined ? operatorsOf(state, def.id) : own;
   return workers.reduce((next, id) => credited(next, id, 'operated'), state);
 }
 

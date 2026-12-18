@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { DECOR_KINDS, DECOR_VARIANTS, type MissionInfo } from '@escapelab/core';
 import { MapThumb } from '../screens/MapThumb.js';
-import { DECOR_NAMES, twoConsoles, type Draft } from './draft.js';
+import { DECOR_NAMES, consoleIds, type Draft } from './draft.js';
 import { ToolGlyph } from './EditorCanvas.js';
 import { SelectField } from './fields.js';
 import { MissionForm } from './MissionForm.js';
@@ -27,7 +27,7 @@ export const TOOLS: readonly { tool: Tool; label: string; help: string }[] = [
   { tool: 'spawn', label: 'Start', help: 'Ein Startplatz; jeder Lauf lost die Plätze aus.' },
   { tool: 'door', label: 'Tür', help: 'In eine Wandlücke; öffnet durch Rätsel oder Platte.' },
   { tool: 'plate', label: 'Platte', help: 'Hält eine Tür offen, solange jemand darauf steht.' },
-  { tool: 'station', label: 'Station', help: 'Das Pult eines Rätsels; bei zwei Pulten A und B.' },
+  { tool: 'station', label: 'Station', help: 'Das Pult eines Rätsels, bei mehreren mit Kennbuchstaben.' },
   { tool: 'source', label: 'Quelle', help: 'Wo Regeln liegen: Buch, Terminal, Tafel, Spind …' },
   { tool: 'sign', label: 'Kennung', help: 'Das Schild mit der Laborkennung.' },
   { tool: 'label', label: 'Raumname', help: 'Name eines Raums; gelöste Rätsel machen dort Licht.' },
@@ -343,17 +343,16 @@ function StationOptions({
         ]}
         onChange={(id) => onChoice({ ...choice, puzzleId: id === '' ? null : id })}
       />
-      {target !== undefined && twoConsoles(target.type) && (
+      {target !== undefined && consoleIds(target.type).length > 0 && (
         <SelectField
           label="Pult"
           value={choice.console ?? ''}
           choices={[
             { value: '', label: `auto: ${stationConsole(draft, target.id, null).toUpperCase()}` },
-            { value: 'a', label: 'A' },
-            { value: 'b', label: 'B' },
+            ...consoleIds(target.type).map((value) => ({ value, label: value.toUpperCase() })),
           ]}
           onChange={(letter) =>
-            onChoice({ ...choice, console: letter === 'a' || letter === 'b' ? letter : null })
+            onChoice({ ...choice, console: consoleIds(target.type).find((id) => id === letter) ?? null })
           }
         />
       )}

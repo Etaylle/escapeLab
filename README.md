@@ -10,10 +10,12 @@ neue Missionen brauchen keinen Code.
 Signalkette an zwei Pulten (`signal`), Sicherungskasten und Prüfpult an zwei Pulten (`circuit`),
 Serverraum mit Terminal und Rack an zwei Pulten (`servers`), Zugangskontrolle mit Terminal und
 Tokengerät an zwei Pulten (`access`), Paketfilter mit Sperrpult und Analysepult (`firewall`),
-Anlaufsteuerung mit Skript, Kabelkanal und Leistungsschalter an zwei Pulten (`startup`).
+Anlaufsteuerung mit Skript, Kabelkanal und Leistungsschalter an zwei Pulten (`startup`),
+Kerntransport mit vier Pulten, Codefunk und gemeinsamem Andocken (`transport`).
 Layouts/Codes sind pro Partie zufällig (seeded, deterministisch replaybar), Fehler kosten
 Countdown-Zeit. **Missionen:** Tutorial (2 Spieler), Blackout im Labor (2–3 Spieler, 5 Rätsel),
-die Übungshalle (2–3 Spieler, jede Station der Anlage einmal mit ihren Regeln daneben, in
+Kerntransport (4 Spieler, eigener Leitstand zum Üben ohne Zeitlimit, [Ablauf](docs/gameplay.md#kerntransport)),
+die Übungshalle (2–3 Spieler, die Stationen für Zweierteams mit ihren Regeln daneben, in
 beliebiger Reihenfolge und ohne Uhr), Kettenreaktion (3 Spieler, jeder startet in einem anderen
 verschlossenen Raum und kommt nur mit Hilfe heraus) und Doppelschicht (4 Spieler in **zwei
 getrennten Flügeln** — die Regeln jeder Station liegen im anderen Flügel, und erst der

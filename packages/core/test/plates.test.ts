@@ -42,7 +42,7 @@ interface Plate {
 /** Every station module's plates: each variant, each console. */
 const plates: Plate[] = MODULES.filter((m) => m.type !== 'relay').flatMap((m) => {
   const station = moduleFor(m.type);
-  const consoles: ConsoleId[] = station.consoles === 2 ? ['a', 'b'] : ['a'];
+  const consoles: ConsoleId[] = station.consoles === 4 ? ['a', 'b', 'c', 'd'] : station.consoles === 2 ? ['a', 'b'] : ['a'];
   return (VARIANTS[m.type] ?? [{}]).flatMap((variant) => {
     const def = station.defSchema.parse({ type: m.type, id: m.type, title: 'T', ...variant });
     return consoles.map((console) => ({
@@ -91,6 +91,7 @@ describe('the plates in the devices’ heads', () => {
       'servers',
       'signal',
       'startup',
+      'transport',
     ]);
     for (const b of twoConsoles) {
       const a = plates.find((plate) => plate.type === b.type && plate.console === 'a');

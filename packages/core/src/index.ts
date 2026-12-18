@@ -191,6 +191,7 @@ export {
 export type {
   ApplyResult,
   ConsoleId,
+  PairId,
   EmergencyModule,
   FieldSpec,
   ManualBlock,
@@ -418,3 +419,5 @@ export {
   DIFFICULTIES,
   type Difficulty,
 } from './difficulty.js';
+export { TRANSPORT_TIMING } from './puzzles/transport.js';
+export { CONSOLE_IDS } from './puzzles/module.js';

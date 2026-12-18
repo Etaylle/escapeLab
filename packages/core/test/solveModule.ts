@@ -55,6 +55,7 @@ function sendersOf(
   crew: readonly string[],
   label: string,
 ): [string, ConsoleId][] {
+  if (by === 'c' || by === 'd') return [[by, by]];
   if (by === 'operator') {
     return [[OPERATOR, 'a']];
   }
@@ -123,12 +124,13 @@ export function playInstance(
   const puzzleModule = moduleFor(def.type);
   const solve = solver ?? puzzleModule.solve;
   type View = ReturnType<typeof puzzleModule.view>;
-  const twoConsoles = puzzleModule.consoles === 2;
-  const crew = twoConsoles ? [OPERATOR, PARTNER, READER] : [OPERATOR, READER];
+  const four = puzzleModule.consoles === 4;
+  const twoConsoles = puzzleModule.consoles !== undefined;
+  const crew = four ? [OPERATOR, PARTNER, 'c', 'd'] : twoConsoles ? [OPERATOR, PARTNER, READER] : [OPERATOR, READER];
   const edgework = generateEdgework(mulberry32(seed + 1));
   let remainingSec = START_SEC;
   // Where the station has two consoles, the operator stands at a and the partner at b.
-  const atConsoles = twoConsoles ? { a: [OPERATOR], b: [PARTNER] } : { a: [], b: [] };
+  const atConsoles = four ? { a: [OPERATOR], b: [PARTNER], c: ['c'], d: ['d'] } : twoConsoles ? { a: [OPERATOR], b: [PARTNER] } : { a: [], b: [] };
   const ctx = (at: number, from: ConsoleId | null): PuzzleContext => ({
     edgework,
     alarms: 0,
@@ -139,7 +141,7 @@ export function playInstance(
     atConsoles: from === null ? { a: [], b: [] } : atConsoles,
     readers: from === null ? [] : [READER],
   });
-  const operators = twoConsoles ? [OPERATOR, PARTNER] : [OPERATOR];
+  const operators = four ? crew : twoConsoles ? [OPERATOR, PARTNER] : [OPERATOR];
   const viewCtx: ViewContext = { edgework, alarms: 0, crew, operators };
   let state = puzzleModule.init(def, mulberry32(seed), ctx(T0, null));
   const transcript: SolveAid<PuzzleInput, View>['transcript'] = [];
@@ -195,6 +197,10 @@ export function playInstance(
     }
     const seen = (viewer: Viewer): View => puzzleModule.view(def, state, viewer, viewCtx);
     const views = perspectivesOf(seen, twoConsoles);
+    if (four) {
+      views.c = seen({ ...AT_A, playerId: 'c', console: 'c' });
+      views.d = seen({ ...AT_A, playerId: 'd', console: 'd' });
+    }
     const next = solve(def, views, signRead, { transcript, remainingSec, at });
     if (next.length === 0) {
       idle = waitedOn(idle, `${def.id} (seed ${seed})`);

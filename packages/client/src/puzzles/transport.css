@@ -1,0 +1,240 @@
+.puzzle-modal.station-modal .panel:has(.kt) {
+  width: min(96vw, 155dvh, 1320px);
+  max-width: 100%;
+  padding: 5px;
+}
+.panel:has(.kt) :is(.station-coach, .station-plate),
+.device--transport :is(.device-screw, .device-plate, .device-purpose, .device-leds, .device-strip) {
+  display: none;
+}
+.device.device--transport {
+  padding: 10px;
+  border-radius: 15px;
+  background: linear-gradient(#485867, #1e2b38 6%, #0a1119 90%, #233241);
+}
+.device--transport .device-head {
+  position: absolute;
+  bottom: 21%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  width: max-content;
+  max-width: 95%;
+}
+.device--transport .device-face {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px solid #060a11;
+}
+.kt {
+  --beam: #76f6ea;
+  color: #e7f2ff;
+  font: 600 calc(16px * var(--text-scale))/1.25 var(--mono);
+  text-align: left;
+  background: #06121b;
+}
+.kt-view {
+  position: relative;
+  height: min(72dvh, 56vw, 740px);
+  min-height: 180px;
+}
+.kt canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.kt header,
+.kt-route {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: clamp(12px, 2vw, 26px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  background: linear-gradient(#010810e6, transparent);
+  text-shadow: 0 2px 6px #000;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.kt header b {
+  display: block;
+  font-size: calc(clamp(16px, 2vw, 26px) * var(--text-scale));
+}
+.kt small,
+.kt-route {
+  font-size: calc(12px * var(--text-scale));
+  color: var(--beam);
+}
+.kt-crew,
+.kt-keys,
+.kt-prompt,
+.kt-guide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.kt-crew span {
+  display: grid;
+  place-items: center;
+  width: 2em;
+  height: 2em;
+  background: #0b1c2bcc;
+  border: 1px solid #839bad;
+  border-radius: 5px;
+}
+.kt-crew [data-me='true'] {
+  box-shadow: 0 4px var(--beam);
+}
+.kt-crew [data-status='bereit'] {
+  background: var(--beam);
+  color: #07201f;
+  border-color: #c8fff7;
+  text-shadow: none;
+}
+.kt-crew [data-status='frei'] {
+  opacity: 0.48;
+}
+.kt-route {
+  inset: auto 0 0;
+  align-items: center;
+  background: linear-gradient(transparent, #020913f5 90%);
+  gap: 16px;
+  color: #d5efff;
+}
+.kt-route div {
+  flex: 1;
+  height: 4px;
+  position: relative;
+  background: #70889e80;
+}
+.kt-route div::after {
+  content: '';
+  position: absolute;
+  inset: -3px 33.333%;
+  border-inline: 2px solid white;
+}
+.kt-route i {
+  display: block;
+  height: 100%;
+  background: var(--beam);
+  box-shadow: 0 0 10px #48ffee;
+}
+.kt-guide {
+  gap: clamp(10px, 2vw, 25px);
+  min-height: 78px;
+  padding: 12px;
+  flex-wrap: wrap;
+  border-top: 1px solid #445664;
+  background: linear-gradient(#142331, #0b151e);
+  text-align: center;
+}
+.kt-guide b {
+  color: var(--beam);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.kt-guide strong,
+.kt-guide output {
+  color: #ffcc77;
+  font-size: calc(22px * var(--text-scale));
+  letter-spacing: 0.13em;
+}
+.kt-guide output {
+  margin-inline: 6px;
+  padding: 5px 8px;
+  color: var(--beam);
+  background: #060f18;
+  border-radius: 4px;
+}
+.kt-guide button {
+  min-width: 46px;
+  min-height: 46px;
+  border-radius: 6px;
+  background: linear-gradient(#3a5368, #253747);
+  border: 1px solid #72899a;
+  box-shadow:
+    inset 0 1px #ffffff42,
+    0 3px #03080c;
+  color: white;
+  font: inherit;
+  padding: 5px 11px;
+}
+.kt-guide button.kt-dock,
+.kt-guide button:hover:enabled {
+  background: var(--beam);
+  color: #061922;
+  border-color: white;
+}
+.kt-guide button:active:enabled {
+  transform: translateY(2px);
+}
+@media (max-width: 850px) {
+  .kt-guide {
+    gap: 8px;
+    padding: 8px;
+    font-size: calc(14px * var(--text-scale));
+  }
+  .kt-guide b {
+    display: none;
+  }
+  .kt-view {
+    height: min(64dvh, 115vw);
+  }
+  .kt-keys {
+    gap: 5px;
+  }
+  .kt-prompt {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .kt-guide output {
+    margin: 0;
+  }
+  .kt-guide strong,
+  .kt-guide output {
+    font-size: calc(18px * var(--text-scale));
+  }
+}
+@media (max-width: 540px) {
+  .kt-crew {
+    gap: 4px;
+  }
+  .kt-crew span {
+    width: 1.55em;
+    height: 1.65em;
+  }
+  .kt header {
+    letter-spacing: 0.02em;
+  }
+  .kt-route {
+    letter-spacing: 0;
+    gap: 8px;
+  }
+  .kt-guide button {
+    min-width: 44px;
+    padding: 4px 8px;
+  }
+  .kt-prompt {
+    row-gap: 7px;
+  }
+}
+@media (max-height: 520px) {
+  .puzzle-modal.station-modal .panel:has(.kt) {
+    width: 96vw;
+  }
+  .kt-view {
+    height: calc(100dvh - 185px);
+    min-height: 130px;
+  }
+  .kt-guide {
+    min-height: 56px;
+    padding: 5px;
+  }
+  .kt header,
+  .kt-route {
+    padding: 8px;
+  }
+}

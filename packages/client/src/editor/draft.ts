@@ -1,5 +1,7 @@
 import {
   MODULES,
+  CONSOLE_IDS,
+  type ConsoleId,
   missionSchema,
   moduleFor,
   type DecorKind,
@@ -49,6 +51,7 @@ export const MODULE_NAMES: Readonly<Record<StationType, { title: string; kind: s
   servers: { title: 'Serverraum', kind: 'Serverraum' },
   access: { title: 'Zugangskontrolle', kind: 'Zugangskontrolle' },
   startup: { title: 'Anlaufsteuerung', kind: 'Anlaufsteuerung' },
+  transport: { title: 'Kerntransport', kind: 'Kerntransport' },
   firewall: { title: 'Paketfilter', kind: 'Paketfilter' },
   'button-sync': { title: 'Synchronschaltung', kind: 'Synchronschaltung' },
 };
@@ -140,7 +143,7 @@ export interface DraftStation {
   puzzleId: string;
   x: number;
   y: number;
-  console?: 'a' | 'b';
+  console?: ConsoleId;
 }
 
 export interface DraftLabel {
@@ -407,6 +410,10 @@ export function copyOf(draft: Draft): Draft {
   return { ...draft, title: `${draft.title} (Kopie)` };
 }
 
+export function consoleIds(type: StationType): readonly ConsoleId[] {
+  return CONSOLE_IDS.slice(0, moduleFor(type).consoles ?? 0);
+}
+
 /** Whether a puzzle of this type is worked at two consoles. */
 export function twoConsoles(type: StationType): boolean {
   return moduleFor(type).consoles === 2;
@@ -587,7 +594,7 @@ interface LooseMap {
       }[]
     | undefined;
   plates?: { id: string; x: number; y: number; label?: string | undefined }[] | undefined;
-  stations: { puzzleId: string; x: number; y: number; console?: 'a' | 'b' | undefined }[];
+  stations: { puzzleId: string; x: number; y: number; console?: ConsoleId | undefined }[];
   labels?:
     | {
         text: string;

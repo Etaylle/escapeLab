@@ -12,7 +12,7 @@ import {
 } from '../src/index.js';
 import type {
   Action,
-  ConsoleId,
+  PairId as ConsoleId,
   GameState,
   GreySign,
   ManualBlock,
